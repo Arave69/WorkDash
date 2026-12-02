@@ -1,5 +1,5 @@
 // One-time (and re-runnable) local setup: passcode, secrets, database.
-// Re-running only replaces PASSCODE_HASH; other .env.local lines are kept.
+// Re-running replaces PASSCODE_HASH and SESSION_SECRET; other .env.local lines are kept.
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import { stdin, stdout } from "node:process";
@@ -43,7 +43,8 @@ async function main() {
 
   const env = readEnv();
   env.set("PASSCODE_HASH", await hashPasscode(pass));
-  if (!env.get("SESSION_SECRET")) env.set("SESSION_SECRET", randomBytes(32).toString("base64url"));
+  // New secret on every run, so changing the passcode logs out old sessions.
+  env.set("SESSION_SECRET", randomBytes(32).toString("base64url"));
   if (!env.get("DATABASE_PATH")) env.set("DATABASE_PATH", DEFAULT_DB);
 
   // Next.js expands $VAR in env files, so escape the $ in the scrypt hash.
