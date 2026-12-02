@@ -1,0 +1,98 @@
+import type { Suggestion } from "@/server/claude/protocol";
+import type { PlanItem, Task } from "@/server/db/schema";
+import { fmtMin } from "@/lib/format";
+
+/** Current values the card needs to show "before → after". Built server-side, passed to the client. */
+export type Lookup = {
+  tasks: Map<string, Pick<Task, "title" | "priority" | "status" | "scheduledFor" | "estimateMin">>;
+  goals: Map<string, string>;
+  planItems: Map<string, Pick<PlanItem, "title" | "status" | "targetDate">>;
+  experiences: Map<string, string>;
+};
+
+const GONE = "(deleted item)";
+const STATUS: Record<string, string> = { todo: "To do", in_progress: "In progress", done: "Done", planned: "Planned" };
+const label = (s: string | null | undefined) => (s ? (STATUS[s] ?? s) : "—");
+const est = (m: number | null | undefined) => (m ? fmtMin(m) : "—");
+
+function change<T>(name: string, before: T, after: T | undefined, show: (v: T) => string): string[] {
+  return after === undefined ? [] : [`${name}: ${show(before)} → ${show(after)}`];
+}
+
+/** Plain-language summary of one suggestion for its Approval Card. Pure. */
+export function describeSuggestion(s: Suggestion, lookup: Lookup): { title: string; lines: string[] } {
+  switch (s.type) {
+    case "task.create": {
+      const p = s.payload;
+      return {
+        title: `Add task: ${p.title}`,
+        lines: [
+          p.priority ? `Priority P${p.priority}` : "",
+          p.estimateMin ? `Estimate ${fmtMin(p.estimateMin)}` : "",
+          p.scheduledFor ? `Scheduled ${p.scheduledFor}` : "",
+          p.goalId ? `Goal: ${lookup.goals.get(p.goalId) ?? GONE}` : "",
+        ].filter(Boolean),
+      };
+    }
+    case "task.update": {
+      const p = s.payload;
+      const t = lookup.tasks.get(p.id);
+      return {
+        title: `Update task "${t?.title ?? GONE}"`,
+        lines: [
+          ...change("Priority", t?.priority ?? null, p.priority, (v) => (v ? `P${v}` : "—")),
+          ...change("Status", t?.status ?? null, p.status, label),
+          ...change("Scheduled", t?.scheduledFor ?? null, p.scheduledFor, (v) => v ?? "—"),
+          ...change("Estimate", t?.estimateMin ?? null, p.estimateMin, est),
+        ],
+      };
+    }
+    case "goal.create": {
+      const p = s.payload;
+      return {
+        title: `Add ${p.horizon}-term goal: ${p.title}`,
+        lines: [p.targetDate ? `Target ${p.targetDate}` : "", p.description ?? ""].filter(Boolean),
+      };
+    }
+    case "goal.breakdown": {
+      const p = s.payload;
+      return {
+        title: `Add ${p.tasks.length} task${p.tasks.length === 1 ? "" : "s"} to goal "${lookup.goals.get(p.goalId) ?? GONE}"`,
+        lines: p.tasks.map((t) => [t.title, t.estimateMin ? fmtMin(t.estimateMin) : "", t.priority ? `P${t.priority}` : ""].filter(Boolean).join(" · ")),
+      };
+    }
+    case "plan_item.create": {
+      const p = s.payload;
+      return {
+        title: `Add ${p.kind}: ${p.title}`,
+        lines: [p.targetDate ? `Target ${p.targetDate}` : "", p.url ?? "", p.description ?? ""].filter(Boolean),
+      };
+    }
+    case "plan_item.update": {
+      const p = s.payload;
+      const item = lookup.planItems.get(p.id);
+      return {
+        title: `Update "${item?.title ?? GONE}"`,
+        lines: [
+          ...change("Status", item?.status ?? null, p.status, label),
+          ...change("Target", item?.targetDate ?? null, p.targetDate, (v) => v ?? "—"),
+        ],
+      };
+    }
+    case "resume_bullet.create": {
+      const p = s.payload;
+      const under = p.experienceId ? (lookup.experiences.get(p.experienceId) ?? GONE) : "Unassigned drafts";
+      return { title: "Add resume bullet (draft)", lines: [p.text, `Under: ${under}`] };
+    }
+    case "experience.create": {
+      const p = s.payload;
+      return {
+        title: `Add role: ${p.role} at ${p.company}`,
+        lines: [
+          `${p.startDate} – ${p.endDate ?? "present"}${p.location ? ` · ${p.location}` : ""}`,
+          ...(p.bullets ?? []).map((b) => `• ${b}`),
+        ],
+      };
+    }
+  }
+}
