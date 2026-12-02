@@ -103,7 +103,8 @@ export function runClaude(opts: {
       const cwd = path.join(process.cwd(), "data", "claude-cwd");
       mkdirSync(cwd, { recursive: true });
       writeFileSync(file, opts.systemPrompt);
-      child = (opts.spawnImpl ?? spawn)(process.env.CLAUDE_BIN || "claude", buildArgs({ ...opts, systemPromptFile: file }), {
+      // turbopackIgnore: a local binary, not a project file to trace into the build
+      child = (opts.spawnImpl ?? spawn)(/*turbopackIgnore: true*/ process.env.CLAUDE_BIN || "claude", buildArgs({ ...opts, systemPromptFile: file }), {
         cwd, shell: false, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
       });
     } catch (e) {
