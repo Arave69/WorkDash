@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import {
   closestCenter,
   DndContext,
@@ -105,9 +105,14 @@ export function BulletList({
   experiences: ExperienceOption[];
 }) {
   const [order, setOrder] = useState(bullets);
+  const [prev, setPrev] = useState(bullets);
+  if (bullets !== prev) {
+    // Server sent a fresh list (after an add/delete/move): drop the local order.
+    setPrev(bullets);
+    setOrder(bullets);
+  }
   const [, start] = useTransition();
   const dndId = useId(); // stable id so server and client render the same aria ids
-  useEffect(() => setOrder(bullets), [bullets]);
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
   function onDragEnd({ active, over }: DragEndEvent) {
