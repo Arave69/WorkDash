@@ -1,6 +1,8 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildArgs, lastRunStatus, parseStreamLine, runClaude, type StreamEvent } from "./run";
 
 const val = (a: string[], flag: string) => a[a.indexOf(flag) + 1];
@@ -46,10 +48,10 @@ describe("parseStreamLine", () => {
 });
 
 function fakeSpawn(script: (c: ReturnType<typeof makeChild>) => void) {
-  const calls: { args: string[]; stdin: string }[] = [];
-  const impl = ((_bin: string, args: string[]) => {
+  const calls: { bin: string; args: string[]; stdin: string }[] = [];
+  const impl = ((bin: string, args: string[]) => {
     const c = makeChild();
-    const call = { args, stdin: "" };
+    const call = { bin, args, stdin: "" };
     c.stdin.on("data", (d) => (call.stdin += d));
     calls.push(call);
     setImmediate(() => script(c));
@@ -112,5 +114,57 @@ describe("runClaude", () => {
     const { impl } = fakeSpawn(() => ac.abort());
     const { done } = await run(impl, { signal: ac.signal });
     expect(done).toMatchObject({ isError: true, error: "Cancelled" });
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+  const tmpFiles = () => readdirSync(tmpdir()).filter((f) => f.startsWith("cc-claude-")).length;
+  const okResult = (c: ReturnType<typeof makeChild>) => {
+    c.stdout.write(JSON.stringify({ type: "result", is_error: false, session_id: "s", result: "ok" }) + "\n");
+    c.stdout.end();
+    c.emit("close", 0);
+  };
+
+  it("survives a stdin pipe error", async () => {
+    const { impl } = fakeSpawn((c) => {
+      c.stdin.emit("error", new Error("EPIPE"));
+      c.stdout.end();
+      setImmediate(() => c.emit("close", 1));
+    });
+    const { done } = await run(impl);
+    expect(done.isError).toBe(true);
+  });
+
+  it("resolves even when onEvent throws", async () => {
+    const { impl } = fakeSpawn((c) => {
+      c.stdout.write(JSON.stringify({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "x" } } }) + "\n");
+      okResult(c);
+    });
+    const done = await runClaude({ mode: "advice", systemPrompt: "s", prompt: "p", onEvent: () => { throw new Error("closed"); }, spawnImpl: impl });
+    expect(done).toMatchObject({ isError: false, text: "ok" });
+  });
+
+  it("times out a child that never closes and removes the temp file", async () => {
+    vi.stubEnv("CLAUDE_TIMEOUT_MS", "20");
+    const before = tmpFiles();
+    const { impl } = fakeSpawn((c) => { c.kill = () => {}; });
+    const { done } = await run(impl);
+    expect(done).toMatchObject({ isError: true, error: "Timed out" });
+    expect(tmpFiles()).toBe(before);
+  });
+
+  it("falls back to defaults for empty env values", async () => {
+    vi.stubEnv("CLAUDE_BIN", "");
+    vi.stubEnv("CLAUDE_TIMEOUT_MS", "");
+    const { impl, calls } = fakeSpawn((c) => setTimeout(() => okResult(c), 50));
+    const { done } = await run(impl);
+    expect(calls[0].bin).toBe("claude");
+    expect(done.isError).toBe(false);
+  });
+
+  it("does not record a cancel in lastRunStatus", async () => {
+    await run(fakeSpawn(okResult).impl);
+    const ac = new AbortController();
+    await run(fakeSpawn(() => ac.abort()).impl, { signal: ac.signal });
+    expect(lastRunStatus().ok).toBe(true);
   });
 });

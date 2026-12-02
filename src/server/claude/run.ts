@@ -11,6 +11,7 @@ export type StreamEvent =
   | { type: "done"; sessionId: string | null; text: string; isError: boolean; error?: string };
 type Done = Extract<StreamEvent, { type: "done" }>;
 
+const CANCELLED = "Cancelled";
 const WEB = "WebSearch,WebFetch";
 
 export function buildArgs(opts: { mode: ClaudeMode; systemPromptFile: string; resumeId?: string | null }): string[] {
@@ -49,6 +50,11 @@ export function parseStreamLine(line: string): StreamEvent | null {
   return null;
 }
 
+function timeoutMs() {
+  const n = Number(process.env.CLAUDE_TIMEOUT_MS);
+  return Number.isFinite(n) && n > 0 ? n : 180000;
+}
+
 let last: { ok: boolean; at: number | null; error?: string } = { ok: true, at: null };
 export const lastRunStatus = () => last;
 
@@ -69,29 +75,35 @@ export function runClaude(opts: {
     let result: Done | null = null;
     let lastErr = "";
 
+    const emit = (e: StreamEvent) => {
+      try { opts.onEvent(e); } catch {} // a dead consumer (closed SSE) must not break the run
+    };
     const finish = (d: Done) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       opts.signal?.removeEventListener("abort", onAbort);
       try { unlinkSync(file); } catch {}
-      last = { ok: !d.isError, at: Date.now(), ...(d.error ? { error: d.error } : {}) };
-      opts.onEvent(d);
+      // a user cancel says nothing about claude's health
+      if (d.error !== CANCELLED) last = { ok: !d.isError, at: Date.now(), ...(d.error ? { error: d.error } : {}) };
+      emit(d);
       resolve(d);
     };
     const fail = (error: string) => finish({ type: "done", sessionId: null, text: "", isError: true, error });
     const stop = (why: string) => {
       stopReason ??= why;
       child?.kill();
+      // Windows may leave descendants holding the pipes, so `close` may never fire
+      fail(why);
     };
-    const onAbort = () => stop("Cancelled");
-    const timer = setTimeout(() => stop("Timed out"), Number(process.env.CLAUDE_TIMEOUT_MS ?? 180000));
+    const onAbort = () => stop(CANCELLED);
+    const timer = setTimeout(() => stop("Timed out"), timeoutMs());
 
     try {
       const cwd = path.join(process.cwd(), "data", "claude-cwd");
       mkdirSync(cwd, { recursive: true });
       writeFileSync(file, opts.systemPrompt);
-      child = (opts.spawnImpl ?? spawn)(process.env.CLAUDE_BIN ?? "claude", buildArgs({ ...opts, systemPromptFile: file }), {
+      child = (opts.spawnImpl ?? spawn)(process.env.CLAUDE_BIN || "claude", buildArgs({ ...opts, systemPromptFile: file }), {
         cwd, shell: false, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
       });
     } catch (e) {
@@ -99,6 +111,7 @@ export function runClaude(opts: {
     }
 
     child.on("error", (e: NodeJS.ErrnoException) => fail(e.code === "ENOENT" ? "claude CLI not found" : `claude failed: ${e.message}`));
+    child.stdin?.on("error", () => {}); // EPIPE if claude exits early; close handler reports it
     child.stderr?.on("data", (d) => {
       const l = String(d).trim().split(/\r?\n/).pop();
       if (l) lastErr = l;
@@ -106,7 +119,7 @@ export function runClaude(opts: {
     createInterface({ input: child.stdout! }).on("line", (line) => {
       const ev = parseStreamLine(line);
       if (!ev) return;
-      if (ev.type === "text") opts.onEvent(ev);
+      if (ev.type === "text") emit(ev);
       else result = ev;
     });
     child.on("close", (code) => {
