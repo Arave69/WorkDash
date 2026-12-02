@@ -17,7 +17,7 @@ export default function LoginPage() {
             autoFocus
             required
             autoComplete="current-password"
-            className="w-full rounded-md border border-border bg-surface-2 px-3 py-2 outline-none focus:border-accent"
+            className="w-full rounded-md border border-border bg-surface-2 px-3 py-2 outline-none focus:border-brand"
           />
         </label>
         {error && (
@@ -27,7 +27,7 @@ export default function LoginPage() {
         )}
         <button
           disabled={pending}
-          className="w-full rounded-md bg-accent px-3 py-2 font-medium text-bg disabled:opacity-60"
+          className="w-full rounded-md bg-brand px-3 py-2 font-medium text-bg disabled:opacity-60"
         >
           {pending ? "Checking…" : "Unlock"}
         </button>

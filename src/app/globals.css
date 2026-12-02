@@ -1,26 +1,113 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
+/* ============================================================
+   THEME — edit here to restyle the whole app.
+   Eye-safe dark palette: no pure white text, no neon, no glow.
+   ============================================================ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+
+  --cc-bg: #0f1117;          /* page */
+  --cc-surface: #161922;     /* cards, panels */
+  --cc-surface-2: #1d2130;   /* hover, inputs */
+  --cc-border: #2a2f3d;      /* dividers */
+  --cc-text: #e2e8f0;        /* body text */
+  --cc-text-muted: #94a3b8;  /* secondary text */
+  --cc-accent: #7c9cbf;      /* muted steel blue */
+  --cc-success: #7fa88a;     /* done */
+  --cc-warning: #c9a96e;     /* due soon */
+  --cc-danger: #c47f7f;      /* overdue / errors */
+
+  --radius: 0.5rem;
+
+  /* shadcn/ui semantic variables, mapped onto the palette above */
+  --background: var(--cc-bg);
+  --foreground: var(--cc-text);
+  --card: var(--cc-surface);
+  --card-foreground: var(--cc-text);
+  --popover: var(--cc-surface);
+  --popover-foreground: var(--cc-text);
+  --primary: var(--cc-accent);
+  --primary-foreground: var(--cc-bg);
+  --secondary: var(--cc-surface-2);
+  --secondary-foreground: var(--cc-text);
+  --muted: var(--cc-surface-2);
+  --muted-foreground: var(--cc-text-muted);
+  --accent: var(--cc-surface-2); /* shadcn uses "accent" for hover backgrounds */
+  --accent-foreground: var(--cc-text);
+  --destructive: var(--cc-danger);
+  --border: var(--cc-border);
+  --input: var(--cc-border);
+  --ring: var(--cc-accent);
+  --chart-1: var(--cc-accent);
+  --chart-2: var(--cc-success);
+  --chart-3: var(--cc-warning);
+  --chart-4: var(--cc-danger);
+  --chart-5: var(--cc-text-muted);
 }
 
+@custom-variant dark (&:is(.dark *));
+
 @theme inline {
+  /* App utilities: bg-bg, bg-surface, bg-surface-2, text-text, text-text-muted,
+     text-brand / bg-brand, text-success, text-warning, text-danger */
+  --color-bg: var(--cc-bg);
+  --color-surface: var(--cc-surface);
+  --color-surface-2: var(--cc-surface-2);
+  --color-text: var(--cc-text);
+  --color-text-muted: var(--cc-text-muted);
+  --color-brand: var(--cc-accent);
+  --color-success: var(--cc-success);
+  --color-warning: var(--cc-warning);
+  --color-danger: var(--cc-danger);
+
+  /* shadcn utilities */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
 }
