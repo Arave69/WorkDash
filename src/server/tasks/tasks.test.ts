@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { createDb, type Db } from "@/server/db/client";
+import { tasks } from "@/server/db/schema";
+import { parseQuickAdd } from "./quickAdd";
+import {
+  completionHistory,
+  createTask,
+  dailyStats,
+  deleteTask,
+  listTasksForDay,
+  setTaskStatus,
+  startTimer,
+  stopTimer,
+} from "./service";
+
+const MIN = 60_000;
+
+describe("parseQuickAdd", () => {
+  it("reads minutes", () => expect(parseQuickAdd("Fix ETL job ~30m")).toEqual({ title: "Fix ETL job", estimateMin: 30 }));
+  it("reads decimal hours", () => expect(parseQuickAdd("Review PR ~1.5h")).toEqual({ title: "Review PR", estimateMin: 90 }));
+  it("reads hours and minutes", () => expect(parseQuickAdd("Design ~1h30m")).toEqual({ title: "Design", estimateMin: 90 }));
+  it("keeps a bare ~ in the title", () => expect(parseQuickAdd("Fix ETL ~")).toEqual({ title: "Fix ETL ~", estimateMin: null }));
+  it("rejects a zero estimate", () => expect(parseQuickAdd("Fix ~0m")).toEqual({ title: "Fix ~0m", estimateMin: null }));
+  it("rejects a non-numeric estimate", () => expect(parseQuickAdd("Fix ~abc")).toEqual({ title: "Fix ~abc", estimateMin: null }));
+  it("rejects an estimate over a day", () => expect(parseQuickAdd("Fix ~25h")).toEqual({ title: "Fix ~25h", estimateMin: null }));
+  it("throws when only an estimate is given", () => expect(() => parseQuickAdd("~30m")).toThrow());
+  it("throws on blank input", () => expect(() => parseQuickAdd("   ")).toThrow());
+});
+
+describe("task service", () => {
+  let db: Db;
+  beforeEach(() => {
+    db = createDb(":memory:");
+  });
+
+  it("adds timer minutes when a running task is marked done", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-02" });
+    startTimer(db, t.id, 0);
+    const done = setTaskStatus(db, t.id, "done", 25 * MIN);
+    expect(done.actualMin).toBe(25);
+    expect(done.timerStartedAt).toBeNull();
+    expect(done.completedAt).toBe(25 * MIN);
+  });
+
+  it("starting the timer moves a todo task to in_progress", () => {
+    const t = createTask(db, { title: "A" });
+    expect(startTimer(db, t.id, 0).status).toBe("in_progress");
+  });
+
+  it("clears completedAt when a task leaves done", () => {
+    const t = createTask(db, { title: "A" });
+    setTaskStatus(db, t.id, "done", 1_000);
+    expect(setTaskStatus(db, t.id, "todo", 2_000).completedAt).toBeNull();
+  });
+
+  it("deletes a task whose timer is running", () => {
+    const t = createTask(db, { title: "A" });
+    startTimer(db, t.id, 0);
+    expect(() => deleteTask(db, t.id, 10 * MIN)).not.toThrow();
+    expect(db.select().from(tasks).all()).toHaveLength(0);
+  });
+
+  it("adds minutes only once when stopTimer is called twice", () => {
+    const t = createTask(db, { title: "A" });
+    startTimer(db, t.id, 0);
+    stopTimer(db, t.id, 10 * MIN);
+    expect(stopTimer(db, t.id, 20 * MIN).actualMin).toBe(10);
+  });
+
+  it("does not restart a running timer", () => {
+    const t = createTask(db, { title: "A" });
+    startTimer(db, t.id, 0);
+    startTimer(db, t.id, 5 * MIN);
+    expect(stopTimer(db, t.id, 10 * MIN).actualMin).toBe(10);
+  });
+
+  it("computes daily stats", () => {
+    const day = "2026-12-02";
+    const a = createTask(db, { title: "A", scheduledFor: day, estimateMin: 30 });
+    createTask(db, { title: "B", scheduledFor: day, estimateMin: 60 });
+    createTask(db, { title: "C", scheduledFor: day });
+    createTask(db, { title: "other day", scheduledFor: "2026-12-01", estimateMin: 999 });
+    startTimer(db, a.id, 0);
+    setTaskStatus(db, a.id, "done", 20 * MIN);
+    expect(dailyStats(db, day)).toEqual({ done: 1, total: 3, completionPct: 33, estimateMin: 90, actualMin: 20 });
+  });
+
+  it("lists in_progress first, then todo by priority, then done", () => {
+    const day = "2026-12-02";
+    const done = createTask(db, { title: "done", scheduledFor: day, priority: 1 });
+    setTaskStatus(db, done.id, "done", 1);
+    createTask(db, { title: "low", scheduledFor: day, priority: 3 });
+    createTask(db, { title: "high", scheduledFor: day, priority: 1 });
+    const wip = createTask(db, { title: "wip", scheduledFor: day, priority: 3 });
+    startTimer(db, wip.id, 0);
+    expect(listTasksForDay(db, day).map((t) => t.title)).toEqual(["wip", "high", "low", "done"]);
+  });
+
+  it("returns a zero-filled 7-day history, oldest first", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-02" });
+    setTaskStatus(db, t.id, "done", 1);
+    createTask(db, { title: "B", scheduledFor: "2026-11-30" });
+    const h = completionHistory(db, "2026-12-02");
+    expect(h).toHaveLength(7);
+    expect(h[0]).toEqual({ date: "2026-11-26", done: 0, total: 0 });
+    expect(h[4]).toEqual({ date: "2026-11-30", done: 0, total: 1 });
+    expect(h[6]).toEqual({ date: "2026-12-02", done: 1, total: 1 });
+  });
+});
