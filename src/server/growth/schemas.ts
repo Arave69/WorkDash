@@ -11,7 +11,7 @@ export const KIND_LABEL: Record<(typeof PLAN_KINDS)[number], string> = {
 };
 
 // Only http(s) links, so a stored url can never run script when clicked.
-const httpUrl = z.string().trim().url().refine((u) => /^https?:\/\//i.test(u), "Use an http(s) link");
+export const httpUrl =z.string().trim().url().refine((u) => /^https?:\/\//i.test(u), "Use an http(s) link");
 
 export const planItemInput = z.object({
   kind: z.enum(PLAN_KINDS),
