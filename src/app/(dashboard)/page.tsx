@@ -5,6 +5,8 @@ import { todayKL } from "@/lib/dates";
 import { QuickAdd } from "@/components/tasks/QuickAdd";
 import { TaskList } from "@/components/tasks/TaskList";
 import { EfficiencyCard } from "@/components/tasks/EfficiencyCard";
+import { GoalSnapshot } from "@/components/goals/GoalSnapshot";
+import { listGoals } from "@/server/goals/service";
 
 export default function TodayPage() {
   const db = getDb();
@@ -22,7 +24,7 @@ export default function TodayPage() {
       </section>
       <aside className="space-y-6">
         <EfficiencyCard stats={dailyStats(db, today)} history={completionHistory(db, today)} />
-        {/* GoalSnapshot mounts here (Task 8). */}
+        <GoalSnapshot goals={listGoals(db, { status: "active" }).slice(0, 3)} today={today} />
       </aside>
     </div>
   );
