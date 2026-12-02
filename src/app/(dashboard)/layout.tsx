@@ -1,9 +1,11 @@
 import { connection } from "next/server";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { requireSession } from "@/server/auth/require";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   await connection(); // always render per request: data lives in local SQLite
+  await requireSession(); // second line of defence: proxy lets action POSTs through
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar />
