@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+coverage/
+
+# local data and secrets: never commit
+data/
+.env*.local
+.env
+
+*.log
+.DS_Store
