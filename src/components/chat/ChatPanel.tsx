@@ -89,7 +89,11 @@ export function ChatPanel() {
   const busy = streaming !== null;
   useEffect(() => {
     setAskHandler((text, mode) => {
-      if (busy) return; // one reply at a time (the server does not lock threads)
+      if (busy) {
+        // one reply at a time (the server does not lock threads)
+        setError("Wait for the current reply to finish, then try again.");
+        return;
+      }
       setThreadId(null);
       setMessages([]);
       send(text, mode, null);
@@ -123,6 +127,7 @@ export function ChatPanel() {
       <div className="flex items-center gap-2 border-b border-border p-3">
         <select
           aria-label="Chat thread"
+          disabled={busy} // switching mid-reply would send the next message to the wrong thread
           value={threadId ?? ""}
           onChange={(e) => {
             const id = e.target.value || null;
@@ -142,6 +147,7 @@ export function ChatPanel() {
           <Button
             size="sm"
             variant="ghost"
+            disabled={busy}
             onClick={async () => {
               if (!confirm("Delete this chat and its cards?")) return;
               await deleteThreadAction(threadId);

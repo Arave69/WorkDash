@@ -67,6 +67,16 @@ describe("extractSuggestions", () => {
     expect(r).toEqual({ prose: "Just advice.", items: [], invalid: 0 });
   });
 
+  it("experience.create takes the Resume module's date format", () => {
+    const role = (startDate: string, endDate?: string | null) =>
+      block([{ type: "experience.create", payload: { company: "Acme", role: "Engineer", startDate, endDate } }]);
+    expect(extractSuggestions(role("2021-03-01", null), "advice").items).toHaveLength(1);
+    expect(extractSuggestions(role("2021-03-01", "2023-06-01"), "advice").items).toHaveLength(1);
+    expect(extractSuggestions(role("Mar 2021"), "advice").invalid).toBe(1);
+    expect(extractSuggestions(role("2021-03"), "advice").invalid).toBe(1);
+    expect(extractSuggestions(role("2021-03-01", "Present"), "advice").invalid).toBe(1);
+  });
+
   it("task.update needs at least one change", () => {
     const r = extractSuggestions(block([{ type: "task.update", payload: { id: "t1" } }]), "advice");
     expect(r.invalid).toBe(1);

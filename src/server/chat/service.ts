@@ -46,14 +46,20 @@ export async function sendMessage(
 
   // Research never sees the private context or the advice session.
   const sessionCol = mode === "advice" ? "adviceSessionId" : "researchSessionId";
-  const result = await (opts.run ?? runClaude)({
-    mode,
-    systemPrompt: systemPrompt(mode, mode === "advice" ? buildContext(db, opts.today) : null),
-    prompt: text,
-    resumeId: thread[sessionCol],
-    signal: opts.signal,
-    onEvent: opts.onEvent,
-  });
+  const call = (resumeId: string | null) =>
+    (opts.run ?? runClaude)({
+      mode,
+      systemPrompt: systemPrompt(mode, mode === "advice" ? buildContext(db, opts.today) : null),
+      prompt: text,
+      resumeId,
+      signal: opts.signal,
+      onEvent: opts.onEvent,
+    });
+  let result = await call(thread[sessionCol]);
+  // Claude Code prunes old transcripts; start a fresh session instead of failing this thread forever.
+  if (result.isError && thread[sessionCol] && /no conversation found/i.test(result.error ?? "")) {
+    result = await call(null);
+  }
 
   if (result.isError) {
     const message = db

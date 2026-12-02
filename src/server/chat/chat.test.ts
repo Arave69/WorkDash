@@ -52,6 +52,23 @@ describe("sendMessage", () => {
     expect(listMessages(db, t.id)[1].suggestions).toHaveLength(1);
   });
 
+  it("retries once without --resume when the stored session is gone", async () => {
+    const db = createDb(":memory:");
+    const t = createThread(db, "T");
+    db.update(chatThreads).set({ adviceSessionId: "OLD" }).where(eq(chatThreads.id, t.id)).run();
+    const calls: (string | null | undefined)[] = [];
+    const run: Run = async (o) => {
+      calls.push(o.resumeId);
+      return o.resumeId
+        ? done({ isError: true, error: "No conversation found with session ID: OLD", sessionId: null })
+        : done({ text: "fresh answer", sessionId: "NEW" });
+    };
+    const r = await sendMessage(db, { threadId: t.id, mode: "advice", text: "hi", today: "2026-12-02", onEvent() {}, run });
+    expect(calls).toEqual(["OLD", null]);
+    expect(r.message).toMatchObject({ isError: false, content: "fresh answer" });
+    expect(db.select().from(chatThreads).get()!.adviceSessionId).toBe("NEW");
+  });
+
   it("saves the user message when the run fails", async () => {
     const db = createDb(":memory:");
     const t = createThread(db, "T");

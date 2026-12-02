@@ -8,7 +8,7 @@ const PAYLOADS: Record<SuggestionType, string> = {
   "plan_item.create": `{ "kind": "skill"|"certification"|"project"|"achievement", "title": string, "description"?: string, "targetDate"?: "YYYY-MM-DD", "url"?: "https://..." }`,
   "plan_item.update": `{ "id": plan item id, and at least one of "status": "planned"|"in_progress"|"done", "targetDate": "YYYY-MM-DD" }`,
   "resume_bullet.create": `{ "text": string (max 500 chars), "experienceId"?: id, "planItemId"?: id }`,
-  "experience.create": `{ "company": string, "role": string, "startDate": string like "2021-03" or "Mar 2021", "endDate"?: string or null for current, "location"?: string, "bullets"?: [string] (max 15) }`,
+  "experience.create": `{ "company": string, "role": string, "startDate": "YYYY-MM-DD" (use day 01 when only the month is known), "endDate"?: "YYYY-MM-DD" or null for the current role, "location"?: string, "bullets"?: [string] (max 15) }`,
 };
 
 function protocol(types: readonly SuggestionType[]): string {

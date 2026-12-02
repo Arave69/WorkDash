@@ -69,7 +69,7 @@ describe("suggestion applier", () => {
   });
 
   it("experience.create adds role and its bullets in one go", () => {
-    const s = add({ type: "experience.create", payload: { company: "C", role: "R", startDate: "2020", bullets: ["b1", "b2"] } });
+    const s = add({ type: "experience.create", payload: { company: "C", role: "R", startDate: "2020-01-01", bullets: ["b1", "b2"] } });
     expect(acceptSuggestion(db, s.id, 1)!.status).toBe("accepted");
     const e = db.select().from(experiences).get()!;
     const bs = listBullets(db, e.id);
@@ -84,7 +84,7 @@ describe("suggestion applier", () => {
   });
 
   it("returns null for unknown ids", () => {
-    const s = add({ type: "experience.create", payload: { company: "C", role: "R", startDate: "2020", bullets: ["b"] } });
+    const s = add({ type: "experience.create", payload: { company: "C", role: "R", startDate: "2020-01-01", bullets: ["b"] } });
     db.delete(chatMessages).run(); // cascades the suggestion away
     expect(acceptSuggestion(db, s.id, 1)).toBeNull();
     expect(dismissSuggestion(db, "nope", 1)).toBeNull();

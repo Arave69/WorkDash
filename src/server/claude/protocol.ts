@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { dateInput, idInput } from "@/server/tasks/schemas";
 import { httpUrl, PLAN_KINDS } from "@/server/growth/schemas";
+import { experienceInput } from "@/server/resume/schemas";
 
 export type ClaudeMode = "advice" | "research";
 
@@ -62,14 +63,8 @@ export const suggestionSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("experience.create"),
-    payload: z.object({
-      company: title,
-      role: title,
-      startDate: z.string().trim().min(1).max(20),
-      endDate: z.string().trim().max(20).nullable().optional(),
-      location: z.string().trim().max(200).nullable().optional(),
-      bullets: z.array(bulletText).max(15).optional(),
-    }),
+    // Same rules as the Resume page's own form, so imported roles edit, sort and print normally.
+    payload: experienceInput.extend({ bullets: z.array(bulletText).max(15).optional() }),
   }),
 ]);
 
