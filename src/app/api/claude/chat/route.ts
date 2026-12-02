@@ -8,7 +8,7 @@ import { todayKL } from "@/lib/dates";
 
 const bodySchema = z.object({
   mode: z.enum(["advice", "research"]),
-  text: z.string().trim().min(1).max(8000),
+  text: z.string().trim().min(1).max(40_000), // room for an imported resume (30k chars + prompt)
   threadId: z.string().optional(),
 });
 

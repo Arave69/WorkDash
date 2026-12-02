@@ -52,6 +52,14 @@ describe("api routes", () => {
     expect(res.status).toBe(400);
   });
 
+  it("chat rejects a message over 40000 chars but allows a resume-sized one", async () => {
+    await login();
+    const over = await chat(post("http://x/api/claude/chat", { mode: "advice", text: "a".repeat(40_001) }));
+    expect(over.status).toBe(400);
+    const ok = await chat(post("http://x/api/claude/chat", { mode: "advice", text: "a".repeat(30_000), threadId: "missing" }));
+    expect(ok.status).toBe(404); // passed validation, stopped at the unknown thread (no claude call)
+  });
+
   it("chat 404s an unknown thread", async () => {
     await login();
     const res = await chat(post("http://x/api/claude/chat", { mode: "advice", text: "hi", threadId: "nope" }));
