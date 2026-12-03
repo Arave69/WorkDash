@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
 import { chatThreads, labs, resumeBullets, type Lab } from "@/server/db/schema";
 import { extractJsonBlock } from "@/server/claude/protocol";
@@ -67,31 +67,48 @@ export function deleteLab(db: Db, id: string): void {
 }
 
 /** Senior-engineer review in advice mode. Cards stay pending in the lab's thread until the owner accepts. */
+export class LabBusyError extends Error {
+  constructor() {
+    super("A review is already running");
+  }
+}
+
 export async function reviewLab(
   db: Db,
   opts: { labId: string; solution: string; resultSample: string; today: string; signal?: AbortSignal; run?: typeof runClaude },
 ): Promise<Lab> {
   const lab = getLab(db, opts.labId);
   if (!lab) throw new Error("Lab not found");
+  // Atomic claim: only one caller can flip a non-submitted lab to submitted.
+  const claimed = db
+    .update(labs)
+    .set({ solution: opts.solution, resultSample: opts.resultSample, status: "submitted", updatedAt: Date.now() })
+    .where(and(eq(labs.id, lab.id), ne(labs.status, "submitted")))
+    .run();
+  if (claimed.changes === 0) throw new LabBusyError();
+
   const title = `Lab: ${lab.title}`.slice(0, 60);
-  const threadId = lab.threadId ?? createThread(db, title).id;
-  db.update(labs).set({ solution: opts.solution, resultSample: opts.resultSample, status: "submitted", threadId, updatedAt: Date.now() }).where(eq(labs.id, lab.id)).run();
-
-  const { message } = await sendMessage(db, {
-    threadId,
-    mode: "advice",
-    text: LAB_REVIEW_PROMPT(lab, opts.solution, opts.resultSample),
-    today: opts.today,
-    signal: opts.signal,
-    onEvent: () => {},
-    run: opts.run,
-  });
-  db.update(chatThreads).set({ title }).where(eq(chatThreads.id, threadId)).run(); // sendMessage renames a first message's thread
-
-  const now = Date.now();
-  if (message.isError) {
-    db.update(labs).set({ status: "active", updatedAt: now }).where(eq(labs.id, lab.id)).run();
-    throw new Error(message.content);
+  let threadId = lab.threadId;
+  try {
+    threadId ??= createThread(db, title).id;
+    db.update(labs).set({ threadId }).where(eq(labs.id, lab.id)).run();
+    const { message } = await sendMessage(db, {
+      threadId,
+      mode: "advice",
+      text: LAB_REVIEW_PROMPT(lab, opts.solution, opts.resultSample),
+      today: opts.today,
+      signal: opts.signal,
+      onEvent: () => {},
+      run: opts.run,
+    });
+    db.update(chatThreads).set({ title }).where(eq(chatThreads.id, threadId)).run(); // sendMessage renames a first message's thread
+    if (message.isError) throw new Error(message.content);
+    const now = Date.now();
+    return db.update(labs).set({ feedbackMd: message.content, status: "reviewed", completedAt: now, updatedAt: now }).where(eq(labs.id, lab.id)).returning().get();
+  } catch (e) {
+    // Never leave the lab stuck: back to the status it had (a reviewed lab keeps its old feedback).
+    db.update(labs).set({ status: lab.status, updatedAt: Date.now() }).where(eq(labs.id, lab.id)).run();
+    if (threadId) db.update(chatThreads).set({ title }).where(eq(chatThreads.id, threadId)).run();
+    throw e;
   }
-  return db.update(labs).set({ feedbackMd: message.content, status: "reviewed", completedAt: now, updatedAt: now }).where(eq(labs.id, lab.id)).returning().get();
 }

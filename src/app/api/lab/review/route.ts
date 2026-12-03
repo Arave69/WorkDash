@@ -2,7 +2,7 @@ import { z } from "zod";
 import { hasSession } from "@/server/auth/require";
 import { getDb } from "@/server/db/client";
 import { todayKL } from "@/lib/dates";
-import { getLab, reviewLab } from "@/server/lab/service";
+import { LabBusyError, getLab, reviewLab } from "@/server/lab/service";
 
 const bodySchema = z.object({ labId: z.string().min(1), solution: z.string().max(20000), resultSample: z.string().max(4000) });
 
@@ -19,6 +19,7 @@ export async function POST(req: Request): Promise<Response> {
     await reviewLab(db, { ...body.data, today: todayKL(), signal: req.signal });
     return Response.json({ ok: true });
   } catch (e) {
+    if (e instanceof LabBusyError) return Response.json({ error: e.message }, { status: 409 });
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 });
   }
 }

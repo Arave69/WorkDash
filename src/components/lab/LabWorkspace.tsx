@@ -65,7 +65,7 @@ export function LabWorkspace({ labId, runtime, setupCode }: { labId: string; run
   const submitBar = (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="secondary" onClick={submit} disabled={reviewing || !code.trim()}>
-        {reviewing ? "Reviewing… (can take a few minutes)" : "Submit for review"}
+        {reviewing ? "Reviewingâ€¦ (can take a few minutes)" : "Submit for review"}
       </Button>
       {reviewing && (
         <Button variant="ghost" onClick={() => reviewAbort.current?.abort()}>
