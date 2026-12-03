@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createDb, type Db } from "@/server/db/client";
-import { chatMessages, chatThreads, experiences, goals, planItems, resumeBullets, suggestions, tasks } from "@/server/db/schema";
+import { chatMessages, chatThreads, experiences, goals, labs, planItems, radarItems, resumeBullets, suggestions, tasks } from "@/server/db/schema";
 import { createGoal, deleteGoal } from "@/server/goals/service";
 import { createTask, listTasks } from "@/server/tasks/service";
 import { listBullets } from "@/server/resume/service";
@@ -19,7 +19,7 @@ const add = (payload: unknown) =>
   db.insert(suggestions).values({ messageId, type: (payload as { type: string }).type, payload }).returning().get();
 const row = (id: string) => db.select().from(suggestions).where(eq(suggestions.id, id)).get()!;
 const counts = () =>
-  [tasks, goals, planItems, resumeBullets, experiences].map((t) => db.select().from(t).all().length);
+  [tasks, goals, planItems, resumeBullets, experiences, radarItems].map((t) => db.select().from(t).all().length);
 
 describe("suggestion applier", () => {
   it("goal.breakdown creates exactly those tasks", () => {
@@ -80,7 +80,7 @@ describe("suggestion applier", () => {
   it("stored payload is re-validated", () => {
     const s = add({ type: "task.create", payload: { title: "" } });
     expect(acceptSuggestion(db, s.id, 1)!.status).toBe("failed");
-    expect(counts()).toEqual([0, 0, 0, 0, 0]);
+    expect(counts()).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it("returns null for unknown ids", () => {
@@ -88,6 +88,55 @@ describe("suggestion applier", () => {
     db.delete(chatMessages).run(); // cascades the suggestion away
     expect(acceptSuggestion(db, s.id, 1)).toBeNull();
     expect(dismissSuggestion(db, "nope", 1)).toBeNull();
-    expect(counts()).toEqual([0, 0, 0, 0, 0]);
+    expect(counts()).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it("radar_item.save creates a saved item and a radar task", () => {
+    const s = add({ type: "radar_item.save", payload: { title: "Claude 5", url: "https://anthropic.com/news/claude-5", summary: "New model.", category: "claude_model" } });
+    expect(acceptSuggestion(db, s.id, 1)).toEqual({ status: "accepted" });
+    const items = db.select().from(radarItems).all();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ title: "Claude 5", url: "https://anthropic.com/news/claude-5", status: "saved", category: "claude_model" });
+    const ts = db.select().from(tasks).all();
+    expect(ts).toHaveLength(1);
+    expect(ts[0]).toMatchObject({ source: "radar", title: "Learn: Claude 5", notes: "https://anthropic.com/news/claude-5\n\nNew model.", scheduledFor: null });
+    expect(ts[0].title.startsWith("Learn: ")).toBe(true);
+    expect(ts[0].notes).toContain("https://anthropic.com/news/claude-5");
+  });
+
+  it("radar_item.save on a known url marks it saved without duplicating", () => {
+    db.insert(radarItems).values({ title: "Old", url: "https://x.com/a", category: "mcp", status: "new" }).run();
+    const s = add({ type: "radar_item.save", payload: { title: "Same", url: "https://X.com/a/?utm_source=feed#top" } });
+    expect(acceptSuggestion(db, s.id, 1)).toEqual({ status: "accepted" });
+    const items = db.select().from(radarItems).all();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ url: "https://x.com/a", status: "saved", title: "Old" });
+    expect(db.select().from(tasks).all()).toHaveLength(1);
+  });
+
+  it("radar_item.save stores the normalized url", () => {
+    const s = add({ type: "radar_item.save", payload: { title: "T", url: "https://Example.com/p/?gclid=1&q=2#x" } });
+    acceptSuggestion(db, s.id, 1);
+    expect(db.select().from(radarItems).get()!.url).toBe("https://example.com/p?q=2");
+    expect(db.select().from(tasks).get()!.notes).toBe("https://example.com/p?q=2");
+  });
+
+  it("resume_bullet.create with a missing labId fails and writes nothing", () => {
+    const s = add({ type: "resume_bullet.create", payload: { text: "Cut query time 80%", labId: "no-such-lab" } });
+    const r = acceptSuggestion(db, s.id, 1);
+    expect(r).toMatchObject({ status: "failed" });
+    expect((r as { error: string }).error).toMatch(/lab/i);
+    expect(counts()).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it("resume_bullet.create links an existing lab", () => {
+    const lab = db
+      .insert(labs)
+      .values({ scenarioType: "sql_optimize", cloud: "none", difficulty: "easy", runtime: "sql", title: "L", briefMd: "b", rubricMd: "r" })
+      .returning()
+      .get();
+    const s = add({ type: "resume_bullet.create", payload: { text: "Cut query time 80%", labId: lab.id } });
+    expect(acceptSuggestion(db, s.id, 1)).toEqual({ status: "accepted" });
+    expect(db.select().from(resumeBullets).get()!.labId).toBe(lab.id);
   });
 });

@@ -59,12 +59,21 @@ export const suggestionSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("resume_bullet.create"),
-    payload: z.object({ text: bulletText, experienceId: ref, planItemId: ref }),
+    payload: z.object({ text: bulletText, experienceId: ref, planItemId: ref, labId: ref }),
   }),
   z.object({
     type: z.literal("experience.create"),
     // Same rules as the Resume page's own form, so imported roles edit, sort and print normally.
     payload: experienceInput.extend({ bullets: z.array(bulletText).max(15).optional() }),
+  }),
+  z.object({
+    type: z.literal("radar_item.save"),
+    payload: z.object({
+      title,
+      url: httpUrl,
+      summary: z.string().trim().max(1000).optional(),
+      category: z.enum(["claude_model", "claude_code", "mcp", "cloud_data_tool", "other"]).default("other"),
+    }),
   }),
 ]);
 
@@ -72,23 +81,27 @@ export type Suggestion = z.infer<typeof suggestionSchema>;
 export type SuggestionType = Suggestion["type"];
 
 /** Research replies never see record ids, so they may only create. */
-export const RESEARCH_TYPES: readonly SuggestionType[] = ["task.create", "goal.create", "plan_item.create"];
+export const RESEARCH_TYPES: readonly SuggestionType[] = ["task.create", "goal.create", "plan_item.create", "radar_item.save"];
 
-const FENCE = /```suggestions[ \t]*\r?\n([\s\S]*?)```/;
+/** Find the first fenced block tagged `tag`; the rest of the text is prose. The JSON is unvalidated. */
+export function extractJsonBlock(text: string, tag: string): { prose: string; json: unknown; found: boolean; error?: string } {
+  const fence = new RegExp("```" + tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[ \\t]*\\r?\\n([\\s\\S]*?)```");
+  const m = fence.exec(text);
+  if (!m) return { prose: text.trim(), json: undefined, found: false };
+
+  const prose = (text.slice(0, m.index) + "\n" + text.slice(m.index + m[0].length)).replace(/\n{3,}/g, "\n\n").trim();
+  try {
+    return { prose, json: JSON.parse(m[1]), found: true };
+  } catch (e) {
+    return { prose, json: undefined, found: true, error: e instanceof Error ? e.message : String(e) };
+  }
+}
 
 /** Split a Claude reply into prose and validated suggestions. Only the first block counts. */
 export function extractSuggestions(text: string, mode: ClaudeMode): { prose: string; items: Suggestion[]; invalid: number } {
-  const m = FENCE.exec(text);
-  if (!m) return { prose: text.trim(), items: [], invalid: 0 };
-
-  const prose = (text.slice(0, m.index) + "\n" + text.slice(m.index + m[0].length)).replace(/\n{3,}/g, "\n\n").trim();
-  let raw: unknown;
-  try {
-    raw = JSON.parse(m[1]);
-  } catch {
-    return { prose, items: [], invalid: 1 };
-  }
-  if (!Array.isArray(raw)) return { prose, items: [], invalid: 1 };
+  const { prose, json: raw, found, error } = extractJsonBlock(text, "suggestions");
+  if (!found) return { prose, items: [], invalid: 0 };
+  if (error !== undefined || !Array.isArray(raw)) return { prose, items: [], invalid: 1 };
 
   const items: Suggestion[] = [];
   for (const entry of raw) {

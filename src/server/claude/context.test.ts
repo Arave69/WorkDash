@@ -57,7 +57,7 @@ describe("systemPrompt", () => {
     const p = systemPrompt("advice", buildContext(db, today));
     expect(p).toContain("Fix ETL job");
     expect(p).toContain("goal.breakdown");
-    expect(p).not.toContain("radar_item.save");
+    expect(p).toContain("radar_item.save");
   });
 
   it("research prompt lists only create types", () => {

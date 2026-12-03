@@ -90,7 +90,10 @@ export function listBullets(db: Db, experienceId: string | null): ResumeBullet[]
     .all();
 }
 
-export function createBullet(db: Db, input: { text: string; experienceId?: string | null; planItemId?: string | null }): ResumeBullet {
+export function createBullet(
+  db: Db,
+  input: { text: string; experienceId?: string | null; planItemId?: string | null; labId?: string | null },
+): ResumeBullet {
   const experienceId = input.experienceId ?? null;
   const { max } = db
     .select({ max: sql<number | null>`max(${resumeBullets.sortOrder})` })
