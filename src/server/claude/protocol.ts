@@ -85,16 +85,26 @@ export const RESEARCH_TYPES: readonly SuggestionType[] = ["task.create", "goal.c
 
 /** Find the first fenced block tagged `tag`; the rest of the text is prose. The JSON is unvalidated. */
 export function extractJsonBlock(text: string, tag: string): { prose: string; json: unknown; found: boolean; error?: string } {
-  const fence = new RegExp("```" + tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[ \\t]*\\r?\\n([\\s\\S]*?)```");
-  const m = fence.exec(text);
+  const open = new RegExp("```" + tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[ \\t]*\\r?\\n");
+  const m = open.exec(text);
   if (!m) return { prose: text.trim(), json: undefined, found: false };
 
-  const prose = (text.slice(0, m.index) + "\n" + text.slice(m.index + m[0].length)).replace(/\n{3,}/g, "\n\n").trim();
-  try {
-    return { prose, json: JSON.parse(m[1]), found: true };
-  } catch (e) {
-    return { prose, json: undefined, found: true, error: e instanceof Error ? e.message : String(e) };
+  // Fences may appear inside JSON strings, so try each later ``` as the closer until the body parses.
+  const start = m.index + m[0].length;
+  const join = (end: number) => (text.slice(0, m.index) + "\n" + text.slice(end)).replace(/\n{3,}/g, "\n\n").trim();
+  let error = "No closing fence";
+  let end = text.indexOf("```", start);
+  let last = end;
+  while (end !== -1) {
+    try {
+      return { prose: join(end + 3), json: JSON.parse(text.slice(start, end)), found: true };
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+    last = end;
+    end = text.indexOf("```", end + 3);
   }
+  return { prose: join(last === -1 ? text.length : last + 3), json: undefined, found: true, error };
 }
 
 /** Split a Claude reply into prose and validated suggestions. Only the first block counts. */

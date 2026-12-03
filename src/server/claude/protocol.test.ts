@@ -97,6 +97,30 @@ describe("extractJsonBlock", () => {
     expect(r.prose).toBe("Text.");
   });
 
+  const fenced = '```lab\n{"brief_md":"Run:\\n```sql\\nSELECT 1\\n```\\nDone","n":1}\n```';
+
+  it("extractJsonBlock handles code fences inside JSON strings", () => {
+    const r = extractJsonBlock(fenced, "lab");
+    expect(r.found).toBe(true);
+    expect(r.error).toBeUndefined();
+    expect((r.json as { brief_md: string }).brief_md).toContain("```sql");
+  });
+
+  it("extractJsonBlock prose excludes the whole block", () => {
+    const r = extractJsonBlock(`Before.\n${fenced}\nAfter.`, "lab");
+    expect(r.prose).toContain("Before.");
+    expect(r.prose).toContain("After.");
+    expect(r.prose).not.toContain("brief_md");
+    expect(r.prose).not.toContain("```lab");
+  });
+
+  it("extractJsonBlock reports an error when no closing fence yields valid JSON", () => {
+    const r = extractJsonBlock("```lab\n{oops\n```sql\nx\n```", "lab");
+    expect(r.found).toBe(true);
+    expect(r.json).toBeUndefined();
+    expect(r.error).toBeTruthy();
+  });
+
   it("no block is not found", () => {
     expect(extractJsonBlock(" Just text. ", "lab")).toEqual({ prose: "Just text.", json: undefined, found: false });
   });
