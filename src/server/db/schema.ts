@@ -142,6 +142,58 @@ export const suggestions = sqliteTable(
   (t) => [index("suggestions_message_idx").on(t.messageId)],
 );
 
+export const briefings = sqliteTable("briefings", {
+  id: id(),
+  contentMd: text("content_md").notNull(),
+  citations: text("citations", { mode: "json" }).$type<{ title: string; url: string }[]>().notNull(),
+  ...timestamps,
+});
+
+export const rssFeeds = sqliteTable("rss_feeds", {
+  id: id(),
+  name: text("name").notNull(),
+  url: text("url").notNull().unique(),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  lastError: text("last_error"),
+  ...timestamps,
+});
+
+export const radarItems = sqliteTable("radar_items", {
+  id: id(),
+  briefingId: text("briefing_id").references(() => briefings.id, { onDelete: "set null" }),
+  feedId: text("feed_id").references(() => rssFeeds.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  url: text("url").notNull().unique(),
+  sourceName: text("source_name"),
+  summary: text("summary"),
+  category: text("category", { enum: ["claude_model", "claude_code", "mcp", "cloud_data_tool", "other"] }).notNull(),
+  publishedAt: text("published_at"),
+  status: text("status", { enum: ["new", "saved", "dismissed"] }).notNull().default("new"),
+  ...timestamps,
+});
+
+export const labs = sqliteTable("labs", {
+  id: id(),
+  scenarioType: text("scenario_type", {
+    enum: ["sql_optimize", "etl_debug", "architecture", "cost_spike", "custom"],
+  }).notNull(),
+  cloud: text("cloud", { enum: ["aws", "gcp", "azure", "none"] }).notNull(),
+  difficulty: text("difficulty", { enum: ["easy", "medium", "hard"] }).notNull(),
+  runtime: text("runtime", { enum: ["sql", "python", "text"] }).notNull(),
+  title: text("title").notNull(),
+  briefMd: text("brief_md").notNull(),
+  setupCode: text("setup_code"),
+  hintsMd: text("hints_md"),
+  rubricMd: text("rubric_md").notNull(),
+  solution: text("solution"),
+  resultSample: text("result_sample"),
+  feedbackMd: text("feedback_md"),
+  status: text("status", { enum: ["active", "submitted", "reviewed"] }).notNull().default("active"),
+  threadId: text("thread_id").references(() => chatThreads.id, { onDelete: "set null" }),
+  completedAt: integer("completed_at"),
+  ...timestamps,
+});
+
 export type Goal = typeof goals.$inferSelect;
 export type PlanItem = typeof planItems.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
@@ -152,3 +204,7 @@ export type ResumeBullet = typeof resumeBullets.$inferSelect;
 export type ChatThread = typeof chatThreads.$inferSelect;
 export type ChatMessage = typeof chatMessages.$inferSelect;
 export type SuggestionRow = typeof suggestions.$inferSelect;
+export type Briefing = typeof briefings.$inferSelect;
+export type RadarItem = typeof radarItems.$inferSelect;
+export type RssFeed = typeof rssFeeds.$inferSelect;
+export type Lab = typeof labs.$inferSelect;
