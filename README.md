@@ -70,3 +70,5 @@ Copies a consistent snapshot of the database with a date stamp. Safe to run whil
 ## Restyling
 
 All colours live at the top of `src/app/globals.css` under **THEME** as `--cc-*` variables. Change them there and every page follows.
+
+Note: `npm run vendor` (also run by `npm run setup`) fetches the lab runtimes (DuckDB-Wasm, Pyodide) once into `public/vendor/`.

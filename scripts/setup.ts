@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { stdin, stdout } from "node:process";
 import readline from "node:readline/promises";
 import { createDb } from "../src/server/db/client";
+import { main as vendor } from "./vendor";
 import { hashPasscode } from "../src/server/auth/passcode";
 
 const ENV_FILE = ".env.local";
@@ -53,6 +54,7 @@ async function main() {
 
   createDb(env.get("DATABASE_PATH")!);
   console.log(`Saved ${ENV_FILE} and migrated ${env.get("DATABASE_PATH")}.`);
+  await vendor();
 }
 
 main().catch((e) => {
