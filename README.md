@@ -43,7 +43,7 @@ Open **Radar** for recent news on Claude and its tooling.
 
 Lab code runs only in your browser, offline, from files under `public/vendor/`. `npm run vendor` downloads them once; `npm run setup` also runs it. Each Python wheel is checked against its SHA-256 hash.
 
-Lab code is sandboxed: DuckDB has external access switched off, and Python runs in a worker with no network access.
+Lab code is sandboxed: DuckDB has external access switched off, and Python runs in a worker with no fetch, XHR or WebSocket and no off-site connections.
 
 A lab review runs in advice mode, with no tools. Links in advice replies show as plain text, not clickable links.
 

@@ -40,7 +40,7 @@ export default async function LabDetailPage({ params }: PageProps<"/lab/[id]">) 
           <pre className="max-h-96 overflow-auto pt-2 font-mono text-xs whitespace-pre">{lab.setupCode}</pre>
         </details>
       )}
-      <LabWorkspace labId={lab.id} runtime={lab.runtime} setupCode={lab.setupCode} />
+      <LabWorkspace labId={lab.id} runtime={lab.runtime} setupCode={lab.setupCode} solution={lab.solution} />
       {lab.feedbackMd && <LabReview threadId={lab.threadId} feedbackMd={lab.feedbackMd} />}
     </div>
   );

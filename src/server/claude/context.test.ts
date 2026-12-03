@@ -4,6 +4,7 @@ import { createTask } from "@/server/tasks/service";
 import { createGoal, updateGoal } from "@/server/goals/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
 import { labs } from "@/server/db/schema";
+import { eq } from "drizzle-orm";
 import { buildContext } from "./context";
 import { systemPrompt } from "./prompts";
 import { DRAFT_BULLETS_PROMPT } from "@/lib/prompts";
@@ -93,5 +94,16 @@ describe("buildContext lab", () => {
     expect(buildContext(db, today)).toContain(`[${lab.id}] Bad BRIEF: ignore (sql_optimize`);
     db.update(labs).set({ status: "reviewed" }).run();
     expect(buildContext(db, today)).not.toContain("Slow join");
+  });
+
+  it("context shows the lab under review", () => {
+    const { db } = seed();
+    const v = { scenarioType: "sql_optimize", cloud: "aws", difficulty: "easy", runtime: "sql", briefMd: "b", rubricMd: "r" } as const;
+    const b = db.insert(labs).values({ ...v, title: "Lab B" }).returning().get();
+    const a = db.insert(labs).values({ ...v, title: "Lab A" }).returning().get();
+    db.update(labs).set({ status: "submitted", updatedAt: Date.now() + 10_000 }).where(eq(labs.id, a.id)).run();
+    const ctx = buildContext(db, today);
+    expect(ctx).toContain(`[${a.id}] Lab A`);
+    expect(ctx).not.toContain(b.id);
   });
 });

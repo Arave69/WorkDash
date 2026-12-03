@@ -22,9 +22,9 @@ const open = (runtime: "sql" | "python", setupCode: string | null, signal: Abort
     ? import("@/lib/sandbox/duckdb").then((m) => m.openSqlLab(setupCode, signal))
     : import("@/lib/sandbox/pyodide").then((m) => m.openPythonLab(setupCode, signal));
 
-export function LabWorkspace({ labId, runtime, setupCode }: { labId: string; runtime: Lab["runtime"]; setupCode: string | null }) {
+export function LabWorkspace({ labId, runtime, setupCode, solution }: { labId: string; runtime: Lab["runtime"]; setupCode: string | null; solution: string | null }) {
   const router = useRouter();
-  const [code, setCode] = useState(runtime === "text" ? "" : STARTER[runtime]); // matches what the editor shows
+  const [code, setCode] = useState(solution ?? (runtime === "text" ? "" : STARTER[runtime])); // matches what the editor shows
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -64,7 +64,7 @@ export function LabWorkspace({ labId, runtime, setupCode }: { labId: string; run
 
   const submitBar = (
     <div className="flex flex-wrap items-center gap-2">
-      <Button variant="secondary" onClick={submit} disabled={reviewing || !code.trim()}>
+      <Button variant="secondary" onClick={submit} disabled={reviewing || !code.trim() || (runtime !== "text" && code === STARTER[runtime])}>
         {reviewing ? "Reviewing… (can take a few minutes)" : "Submit for review"}
       </Button>
       {reviewing && (
@@ -114,7 +114,7 @@ export function LabWorkspace({ labId, runtime, setupCode }: { labId: string; run
 
   return (
     <section aria-label="Workspace" className="space-y-3">
-      <CodeEditor lang={runtime} initial={STARTER[runtime]} onChange={setCode} onRun={run} />
+      <CodeEditor lang={runtime} initial={solution ?? STARTER[runtime]} onChange={setCode} onRun={run} />
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={run} disabled={busy}>
           {busy && <span aria-hidden className="mr-2 inline-block size-3 animate-spin rounded-full border-2 border-current border-t-transparent" />}

@@ -22,7 +22,7 @@ export function buildContext(db: Db, today: string): string {
     .filter((p) => p.status === "in_progress")
     .map((p) => `[${p.id}] ${p.kind}: ${p.title}${p.targetDate ? ` (target ${p.targetDate})` : ""}`);
 
-  const lab = db.select().from(labs).where(inArray(labs.status, ["active", "submitted"])).orderBy(desc(labs.createdAt), desc(labs.id)).get();
+  const lab = db.select().from(labs).where(inArray(labs.status, ["active", "submitted"])).orderBy(desc(labs.updatedAt), desc(labs.id)).get();
 
   const section = (name: string, lines: string[]) => `${name}\n${lines.length ? lines.join("\n") : "(none)"}`;
   const text = [

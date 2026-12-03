@@ -21,15 +21,15 @@ const itemSchema = z.object({
   title: z.string().trim().min(1).max(300),
   url: httpUrl,
   source_name: z.string().max(200).optional(),
-  summary: z.string().max(1000).optional(),
+  summary: z.string().transform((s) => s.slice(0, 1000)).optional(),
   category: z.enum(CATEGORIES),
-  published_at: ymd.optional(),
+  published_at: ymd.nullish().catch(null),
 });
 
 /** Items are validated one by one so a bad one is dropped, not the whole reply. */
 export const radarBlockSchema = z.object({
-  briefing_md: z.string().max(12000),
-  citations: z.array(z.object({ title: z.string(), url: httpUrl })).max(40),
+  briefing_md: z.string().transform((s) => s.slice(0, 12000)),
+  citations: z.array(z.unknown()),
   items: z.array(z.unknown()),
 });
 
@@ -45,6 +45,13 @@ export function parseRadarReply(text: string): {
   if (error) return fail(`Radar block is not valid JSON: ${error}`);
   const block = radarBlockSchema.safeParse(json);
   if (!block.success) return fail(`Radar block is malformed: ${block.error.issues[0]?.message}`);
+
+  const citeSchema = z.object({ title: z.string(), url: httpUrl });
+  const citations: { title: string; url: string }[] = [];
+  for (const c of block.data.citations) {
+    const p = citeSchema.safeParse(c);
+    if (p.success) citations.push(p.data);
+  }
 
   const items: RadarInput[] = [];
   let dropped = Math.max(0, block.data.items.length - 30); // cap is 30; the rest are dropped
@@ -64,7 +71,7 @@ export function parseRadarReply(text: string): {
       publishedAt: d.published_at ?? null,
     });
   }
-  return { briefing: { contentMd: block.data.briefing_md, citations: block.data.citations }, items, dropped };
+  return { briefing: { contentMd: block.data.briefing_md, citations: citations.slice(0, 40) }, items, dropped };
 }
 
 export const feedInput = z.object({ name: z.string().trim().min(1).max(100), url: httpUrl });

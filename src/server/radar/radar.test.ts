@@ -33,8 +33,28 @@ describe("parseRadarReply", () => {
     expect(r.items).toEqual([]);
   });
 
-  it("drops items with a bad published_at format", () => {
-    expect(parseRadarReply(reply([{ ...good, published_at: "Dec 1" }])).dropped).toBe(1);
+  it("bad published_at becomes null", () => {
+    const r = parseRadarReply(reply([{ ...good, published_at: "Dec 1" }]));
+    expect(r.dropped).toBe(0);
+    expect(r.items[0].publishedAt).toBeNull();
+  });
+
+  it("one bad citation keeps the briefing and items", () => {
+    const text =
+      "```radar" + String.fromCharCode(10) +
+      JSON.stringify({ briefing_md: "# B", citations: [{ title: "A", url: "https://a.test" }, { title: "x", url: "javascript:1" }, 5], items: [good] }) +
+      String.fromCharCode(10) + "```";
+    const r = parseRadarReply(text);
+    expect(r.error).toBeUndefined();
+    expect(r.briefing?.citations).toEqual([{ title: "A", url: "https://a.test" }]);
+    expect(r.items).toHaveLength(1);
+  });
+
+  it("over-long briefing is truncated", () => {
+    const text = "```radar" + String.fromCharCode(10) + JSON.stringify({ briefing_md: "x".repeat(13000), citations: [], items: [{ ...good, summary: "s".repeat(2000) }] }) + String.fromCharCode(10) + "```";
+    const r = parseRadarReply(text);
+    expect(r.briefing?.contentMd).toHaveLength(12000);
+    expect(r.items[0].summary).toHaveLength(1000);
   });
 });
 
