@@ -30,7 +30,7 @@ export function buildContext(db: Db, today: string): string {
     section("TODAY'S TASKS", tasks),
     section("ACTIVE GOALS", goals),
     section("IN-PROGRESS PLAN ITEMS", items),
-    section("ACTIVE LAB", lab ? [`[${lab.id}] ${lab.title.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 120)} (${lab.scenarioType}, ${lab.runtime}, ${lab.status})`] : []),
+    section("ACTIVE LAB", lab ? [`[${lab.id}] ${lab.title.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").slice(0, 120)} (${lab.scenarioType}, ${lab.runtime}, ${lab.status})`] : []),
   ].join("\n\n");
 
   if (text.length <= MAX_CHARS) return text;

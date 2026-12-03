@@ -1,4 +1,4 @@
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, lt, ne, or } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
 import { chatThreads, labs, resumeBullets, type Lab } from "@/server/db/schema";
 import { extractJsonBlock } from "@/server/claude/protocol";
@@ -67,6 +67,8 @@ export function deleteLab(db: Db, id: string): void {
 }
 
 /** Senior-engineer review in advice mode. Cards stay pending in the lab's thread until the owner accepts. */
+const STALE_CLAIM_MS = 10 * 60_000; // review timeout is 5 minutes
+
 export class LabBusyError extends Error {
   constructor() {
     super("A review is already running");
@@ -79,11 +81,12 @@ export async function reviewLab(
 ): Promise<Lab> {
   const lab = getLab(db, opts.labId);
   if (!lab) throw new Error("Lab not found");
-  // Atomic claim: only one caller can flip a non-submitted lab to submitted.
+  // Atomic claim: only one caller can flip a lab to submitted. A claim older than STALE_CLAIM_MS (server died mid-review) is reclaimable.
+  const now = Date.now();
   const claimed = db
     .update(labs)
-    .set({ solution: opts.solution, resultSample: opts.resultSample, status: "submitted", updatedAt: Date.now() })
-    .where(and(eq(labs.id, lab.id), ne(labs.status, "submitted")))
+    .set({ solution: opts.solution, resultSample: opts.resultSample, status: "submitted", updatedAt: now })
+    .where(and(eq(labs.id, lab.id), or(ne(labs.status, "submitted"), lt(labs.updatedAt, now - STALE_CLAIM_MS))))
     .run();
   if (claimed.changes === 0) throw new LabBusyError();
 
