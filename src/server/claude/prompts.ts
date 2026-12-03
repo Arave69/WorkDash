@@ -85,3 +85,24 @@ export function RADAR_SYSTEM_PROMPT(today: string): string {
 }
 
 export const RADAR_USER_PROMPT = "Refresh my radar briefing now.";
+
+/** Lab generation. Research mode only; carries no owner data. */
+export function LAB_SYSTEM_PROMPT(req: {
+  scenarioType: string;
+  cloud: string;
+  difficulty: string;
+  runtime: string;
+  topic?: string;
+}): string {
+  return [
+    ROLE,
+    `You are the lab author. Write one hands-on practice lab. Scenario: ${req.scenarioType}${req.topic ? ` (topic: ${req.topic})` : ""}. Cloud: ${req.cloud}. Difficulty: ${req.difficulty}. Runtime: ${req.runtime}.`,
+    "Runtime rules: for sql, write DuckDB dialect SQL; setup_code must create and fill its own tables with at most 5000 rows in total, using INSERT or generate_series. For python, use only pandas and numpy and build DataFrames in code. For text, the learner writes prose and setup_code is optional.",
+    "Never read files or URLs in setup_code or in the task. The lab must run fully offline in a browser sandbox.",
+    "brief_md must contain a heading line `## Your task`. rubric_md lists how the answer will be judged.",
+    "Reply with a short prose intro, then exactly one fenced block tagged lab holding JSON:",
+    "```lab",
+    `{ "title": string (max 200), "brief_md": string (max 12000, contains "## Your task"), "setup_code"?: string (max 50000, required for sql), "hints_md"?: string (max 4000), "rubric_md": string (max 4000) }`,
+    "```",
+  ].join("\n");
+}

@@ -172,14 +172,17 @@ export const radarItems = sqliteTable("radar_items", {
   ...timestamps,
 });
 
+export const SCENARIO_TYPES = ["sql_optimize", "etl_debug", "architecture", "cost_spike", "custom"] as const;
+export const CLOUDS = ["aws", "gcp", "azure", "none"] as const;
+export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export const RUNTIMES = ["sql", "python", "text"] as const;
+
 export const labs = sqliteTable("labs", {
   id: id(),
-  scenarioType: text("scenario_type", {
-    enum: ["sql_optimize", "etl_debug", "architecture", "cost_spike", "custom"],
-  }).notNull(),
-  cloud: text("cloud", { enum: ["aws", "gcp", "azure", "none"] }).notNull(),
-  difficulty: text("difficulty", { enum: ["easy", "medium", "hard"] }).notNull(),
-  runtime: text("runtime", { enum: ["sql", "python", "text"] }).notNull(),
+  scenarioType: text("scenario_type", { enum: SCENARIO_TYPES }).notNull(),
+  cloud: text("cloud", { enum: CLOUDS }).notNull(),
+  difficulty: text("difficulty", { enum: DIFFICULTIES }).notNull(),
+  runtime: text("runtime", { enum: RUNTIMES }).notNull(),
   title: text("title").notNull(),
   briefMd: text("brief_md").notNull(),
   setupCode: text("setup_code"),

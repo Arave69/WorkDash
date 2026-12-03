@@ -1,0 +1,66 @@
+import { desc, eq } from "drizzle-orm";
+import type { Db } from "@/server/db/client";
+import { chatThreads, labs, resumeBullets, type Lab } from "@/server/db/schema";
+import { extractJsonBlock } from "@/server/claude/protocol";
+import { runClaude } from "@/server/claude/run";
+import { LAB_SYSTEM_PROMPT } from "@/server/claude/prompts";
+import { labBlockSchema, labRequestSchema, runtimeOf, type LabRequest } from "./schemas";
+
+export async function generateLab(
+  db: Db,
+  input: LabRequest,
+  opts: { signal?: AbortSignal; run?: typeof runClaude } = {},
+): Promise<Lab> {
+  const req = labRequestSchema.parse(input);
+  const runtime = runtimeOf(req);
+  const reply = await (opts.run ?? runClaude)({
+    mode: "research",
+    systemPrompt: LAB_SYSTEM_PROMPT({ ...req, runtime }),
+    prompt: "Generate the lab now.",
+    signal: opts.signal,
+    timeoutMs: 300_000,
+    onEvent: () => {},
+  });
+  if (reply.isError) throw new Error(reply.error ?? "Claude returned an error");
+
+  const { json, found, error } = extractJsonBlock(reply.text, "lab");
+  if (!found) throw new Error("No lab block in the reply");
+  if (error) throw new Error(`Lab block is not valid JSON: ${error}`);
+  const p = labBlockSchema.safeParse(json);
+  if (!p.success) {
+    const i = p.error.issues[0];
+    throw new Error(`Lab block is invalid at ${i.path.join(".") || "(root)"}: ${i.message}`);
+  }
+  if (runtime === "sql" && !p.data.setup_code) throw new Error("Lab block is invalid at setup_code: required for SQL labs");
+
+  return db
+    .insert(labs)
+    .values({
+      scenarioType: req.scenarioType,
+      cloud: req.cloud,
+      difficulty: req.difficulty,
+      runtime,
+      title: p.data.title,
+      briefMd: p.data.brief_md,
+      setupCode: p.data.setup_code ?? null,
+      hintsMd: p.data.hints_md ?? null,
+      rubricMd: p.data.rubric_md,
+    })
+    .returning()
+    .get();
+}
+
+export const getLab = (db: Db, id: string): Lab | undefined => db.select().from(labs).where(eq(labs.id, id)).get();
+
+export const listLabs = (db: Db): Lab[] => db.select().from(labs).orderBy(desc(labs.createdAt), desc(labs.id)).all();
+
+export function deleteLab(db: Db, id: string): void {
+  db.transaction((tx) => {
+    const lab = tx.select().from(labs).where(eq(labs.id, id)).get();
+    if (!lab) return;
+    tx.update(resumeBullets).set({ labId: null }).where(eq(resumeBullets.labId, id)).run();
+    tx.delete(labs).where(eq(labs.id, id)).run();
+    // messages and suggestions go via ON DELETE CASCADE
+    if (lab.threadId) tx.delete(chatThreads).where(eq(chatThreads.id, lab.threadId)).run();
+  });
+}
