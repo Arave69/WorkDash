@@ -236,7 +236,7 @@ Payloads (dates `YYYY-MM-DD`, ids non-empty strings, titles 1–200 chars):
 - [ ] **Step 1: Failing tests**: `rejects files over 5 MB`; `rejects unsupported extensions` (`.txt` → error naming PDF/DOCX); `rejects empty text` (PDF with no text layer → "No text found; scanned PDFs are not supported"); `extracts docx text` (fixture contains a known role title).
 - [ ] **Step 2: Run** `npx vitest run src/server/resume/importText.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Install `pdf-parse` and `mammoth`. The import prompt asks for one `experience.create` per role (with its bullets) and `resume_bullet.create` only for bullets not tied to a role; existing roles from `listExperiences` are listed so Claude skips duplicates.
-- [ ] **Step 4: Run.** Expected: PASS. Browser: import the owner's resume → reviewable cards; accept one role → it shows on Resume with its draft bullets.
+- [ ] **Step 4: Run.** Expected: PASS. Browser: import the owner's resume → reviewable cards; accept one role → it shows on Resume with its draft bullets. (Browser check deferred by the owner on 2026-12-03; see spec §11 "Future plan".)
 - [ ] **Step 5: Commit** `feat(resume): import resume from PDF or DOCX via Approval Cards`.
 
 ### Task 10: Docs and wrap-up
@@ -257,4 +257,4 @@ Payloads (dates `YYYY-MM-DD`, ids non-empty strings, titles 1–200 chars):
 | Advice calls run with no tools | Task 1 `buildArgs advice…` + live test |
 | Research calls carry no private context | Task 5 + Task 6 research tests |
 | No Bash/Edit/Write, global plugins ignored | Task 1 Step 0 probe + live test |
-| Resume import produces reviewable cards | Task 9 browser check |
+| Resume import produces reviewable cards | Deferred to a future plan (spec §11); unit tests only for now |

@@ -274,7 +274,10 @@ Backup: `scripts/backup.ps1` copies `data/command-center.db` with a date stamp t
 Setup script, passcode login, middleware, schema + migrations, theme + layout shell, Tasks, Goals, Growth and Resume (manual entry; no AI drafting or import yet). Done when: all three modules work end-to-end through the UI, data survives restart, Vitest passes, app refuses requests with a foreign `Host`/`Origin`.
 
 **Phase 2 — Claude + Approval Cards**
-Runner with advice/research modes, status pill, chat slide-over with streaming and Research toggle, threads, context injection, suggestion protocol + applier, Growth "Draft resume bullet", resume import. Done when: a chat request like "break goal X into 3 tasks" yields cards; Accept creates exactly those tasks; Dismiss writes nothing; a test proves a malformed or unknown suggestion type is rejected; advice calls run with no tools; research calls carry no private context; spawned Claude cannot use Bash/Edit/Write and ignores global plugins; importing the owner's resume produces reviewable cards.
+Runner with advice/research modes, status pill, chat slide-over with streaming and Research toggle, threads, context injection, suggestion protocol + applier, Growth "Draft resume bullet", resume import. Done when: a chat request like "break goal X into 3 tasks" yields cards; Accept creates exactly those tasks; Dismiss writes nothing; a test proves a malformed or unknown suggestion type is rejected; advice calls run with no tools; research calls carry no private context; spawned Claude cannot use Bash/Edit/Write and ignores global plugins. (Resume import is built but not yet verified against the owner's real resume. See "Future plan" below.)
+
+**Future plan — verify resume import (deferred by the owner, 2026-12-03)**
+The import code shipped in Phase 2 (`/api/resume/import`, `ImportResume`, `RESUME_IMPORT_PROMPT`) and its unit tests pass. The owner chose to skip the live check for now. Done when: importing the owner's real resume (PDF or DOCX) produces reviewable `experience.create` / `resume_bullet.create` cards, and accepting one role shows it on the Resume page with its draft bullets and correct dates.
 
 **Phase 3 — Radar + Lab**
 Done when: Refresh Briefing produces cited items that can become tasks; a generated SQL lab runs in DuckDB-Wasm offline; a submitted lab returns feedback and an Approval Card.
