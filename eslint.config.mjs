@@ -8,7 +8,7 @@ const eslintConfig = defineConfig([
   {
     rules: {
       // `_name` marks a parameter kept for a stable signature.
-      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", ignoreRestSiblings: true }],
     },
   },
   // Override default ignores of eslint-config-next.
@@ -18,6 +18,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Third-party minified runtimes copied by `npm run vendor`.
+    "public/vendor/**",
   ]),
 ]);
 
