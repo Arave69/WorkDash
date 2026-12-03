@@ -3,7 +3,8 @@ import type { Db } from "@/server/db/client";
 import { chatThreads, labs, resumeBullets, type Lab } from "@/server/db/schema";
 import { extractJsonBlock } from "@/server/claude/protocol";
 import { runClaude } from "@/server/claude/run";
-import { LAB_SYSTEM_PROMPT } from "@/server/claude/prompts";
+import { LAB_REVIEW_PROMPT, LAB_SYSTEM_PROMPT } from "@/server/claude/prompts";
+import { createThread, sendMessage } from "@/server/chat/service";
 import { labBlockSchema, labRequestSchema, runtimeOf, type LabRequest } from "./schemas";
 
 export async function generateLab(
@@ -63,4 +64,34 @@ export function deleteLab(db: Db, id: string): void {
     // messages and suggestions go via ON DELETE CASCADE
     if (lab.threadId) tx.delete(chatThreads).where(eq(chatThreads.id, lab.threadId)).run();
   });
+}
+
+/** Senior-engineer review in advice mode. Cards stay pending in the lab's thread until the owner accepts. */
+export async function reviewLab(
+  db: Db,
+  opts: { labId: string; solution: string; resultSample: string; today: string; signal?: AbortSignal; run?: typeof runClaude },
+): Promise<Lab> {
+  const lab = getLab(db, opts.labId);
+  if (!lab) throw new Error("Lab not found");
+  const title = `Lab: ${lab.title}`.slice(0, 60);
+  const threadId = lab.threadId ?? createThread(db, title).id;
+  db.update(labs).set({ solution: opts.solution, resultSample: opts.resultSample, status: "submitted", threadId, updatedAt: Date.now() }).where(eq(labs.id, lab.id)).run();
+
+  const { message } = await sendMessage(db, {
+    threadId,
+    mode: "advice",
+    text: LAB_REVIEW_PROMPT(lab, opts.solution, opts.resultSample),
+    today: opts.today,
+    signal: opts.signal,
+    onEvent: () => {},
+    run: opts.run,
+  });
+  db.update(chatThreads).set({ title }).where(eq(chatThreads.id, threadId)).run(); // sendMessage renames a first message's thread
+
+  const now = Date.now();
+  if (message.isError) {
+    db.update(labs).set({ status: "active", updatedAt: now }).where(eq(labs.id, lab.id)).run();
+    throw new Error(message.content);
+  }
+  return db.update(labs).set({ feedbackMd: message.content, status: "reviewed", completedAt: now, updatedAt: now }).where(eq(labs.id, lab.id)).returning().get();
 }

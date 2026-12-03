@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Lab } from "@/server/db/schema";
 import type { Result } from "@/lib/sandbox/result";
+import { useRouter } from "next/navigation";
+import { resultSample } from "@/lib/sandbox/result";
 import { labSession, type Runner } from "@/lib/sandbox/session";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +22,8 @@ const open = (runtime: "sql" | "python", setupCode: string | null, signal: Abort
     ? import("@/lib/sandbox/duckdb").then((m) => m.openSqlLab(setupCode, signal))
     : import("@/lib/sandbox/pyodide").then((m) => m.openPythonLab(setupCode, signal));
 
-export function LabWorkspace({ runtime, setupCode }: { runtime: Lab["runtime"]; setupCode: string | null }) {
+export function LabWorkspace({ labId, runtime, setupCode }: { labId: string; runtime: Lab["runtime"]; setupCode: string | null }) {
+  const router = useRouter();
   const [code, setCode] = useState(runtime === "text" ? "" : STARTER[runtime]); // matches what the editor shows
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -30,12 +33,58 @@ export function LabWorkspace({ runtime, setupCode }: { runtime: Lab["runtime"]; 
   const [session] = useState(() => labSession((signal) => open(runtime === "sql" ? "sql" : "python", setupCode, signal)));
   const running = useRef(false);
 
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const reviewAbort = useRef<AbortController | null>(null);
+
   useEffect(() => () => session.stop(), [session]);
+
+  async function submit() {
+    if (reviewAbort.current) return;
+    const ctl = (reviewAbort.current = new AbortController());
+    setReviewing(true);
+    setReviewError(null);
+    try {
+      const res = await fetch("/api/lab/review", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ labId, solution: code, resultSample: result ? resultSample(result) : "" }),
+        signal: ctl.signal,
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? `Review failed (${res.status})`);
+      router.refresh();
+    } catch (e) {
+      if (!ctl.signal.aborted) setReviewError(e instanceof Error ? e.message : String(e));
+    } finally {
+      reviewAbort.current = null;
+      setReviewing(false);
+    }
+  }
+
+  const submitBar = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="secondary" onClick={submit} disabled={reviewing || !code.trim()}>
+        {reviewing ? "Reviewing… (can take a few minutes)" : "Submit for review"}
+      </Button>
+      {reviewing && (
+        <Button variant="ghost" onClick={() => reviewAbort.current?.abort()}>
+          Cancel
+        </Button>
+      )}
+      {reviewError && (
+        <span role="alert" className="text-sm text-danger">
+          {reviewError}
+        </span>
+      )}
+    </div>
+  );
 
   if (runtime === "text") {
     return (
       <section aria-label="Your answer" className="space-y-2">
         <Textarea value={code} onChange={(e) => setCode(e.target.value)} rows={14} placeholder="Write your answer here." />
+        {submitBar}
       </section>
     );
   }
@@ -86,6 +135,7 @@ export function LabWorkspace({ runtime, setupCode }: { runtime: Lab["runtime"]; 
         </pre>
       )}
       {result && <ResultTable result={result} />}
+      {submitBar}
     </section>
   );
 }

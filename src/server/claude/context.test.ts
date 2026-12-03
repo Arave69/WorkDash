@@ -3,6 +3,7 @@ import { createDb } from "@/server/db/client";
 import { createTask } from "@/server/tasks/service";
 import { createGoal, updateGoal } from "@/server/goals/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
+import { labs } from "@/server/db/schema";
 import { buildContext } from "./context";
 import { systemPrompt } from "./prompts";
 import { DRAFT_BULLETS_PROMPT } from "@/lib/prompts";
@@ -76,5 +77,19 @@ describe("DRAFT_BULLETS_PROMPT", () => {
     expect(p).toContain("pi1");
     expect(p).toContain("2–3");
     expect(p).toContain("resume_bullet.create");
+  });
+});
+
+describe("buildContext lab", () => {
+  it("context lists the active lab", () => {
+    const { db } = seed();
+    const lab = db
+      .insert(labs)
+      .values({ scenarioType: "sql_optimize", cloud: "aws", difficulty: "easy", runtime: "sql", title: "Slow join", briefMd: "b", rubricMd: "r" })
+      .returning()
+      .get();
+    expect(buildContext(db, today)).toContain(`ACTIVE LAB\n[${lab.id}] Slow join (sql_optimize, sql, active)`);
+    db.update(labs).set({ status: "reviewed" }).run();
+    expect(buildContext(db, today)).not.toContain("Slow join");
   });
 });

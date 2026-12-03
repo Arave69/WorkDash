@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createDb } from "@/server/db/client";
-import { chatThreads, labs, resumeBullets } from "@/server/db/schema";
+import { chatThreads, labs, resumeBullets, suggestions } from "@/server/db/schema";
 import type { runClaude } from "@/server/claude/run";
 import { labRequestSchema } from "./schemas";
-import { deleteLab, generateLab, getLab, listLabs } from "./service";
+import { deleteLab, generateLab, getLab, listLabs, reviewLab } from "./service";
 
 const block = (o: object) => "Here is your lab.\n```lab\n" + JSON.stringify(o) + "\n```";
 const good = { title: "Slow join", brief_md: "# Lab\n## Your task\nFix it.", setup_code: "CREATE TABLE t(a INT);", rubric_md: "- fast" };
@@ -59,5 +59,55 @@ describe("lab generation", () => {
     expect(db.select().from(chatThreads).all()).toHaveLength(0);
     expect(db.select().from(resumeBullets).get()?.labId).toBeNull();
     expect(b.labId).toBe(lab.id);
+  });
+});
+
+describe("lab review", () => {
+  const setup = async () => {
+    const db = createDb(":memory:");
+    const lab = await generateLab(db, req, { run: fake(block(good)) });
+    return { db, lab };
+  };
+  const review = (db: ReturnType<typeof createDb>, labId: string, run: typeof runClaude, solution = "SELECT 1") =>
+    reviewLab(db, { labId, solution, resultSample: "a\n1", today: "2026-12-03", run });
+  const bullet = (labId: string) =>
+    "Good work.\n```suggestions\n" + JSON.stringify([{ type: "resume_bullet.create", payload: { text: "Tuned a slow join", labId } }]) + "\n```";
+
+  it("review stores feedback and pending cards", async () => {
+    const { db, lab } = await setup();
+    const calls: Parameters<typeof runClaude>[0][] = [];
+    const out = await review(db, lab.id, fake(bullet(lab.id), calls));
+    expect(calls[0].mode).toBe("advice");
+    expect(calls[0].prompt).toContain("<<<LAB");
+    expect(out).toMatchObject({ status: "reviewed", feedbackMd: "Good work.", solution: "SELECT 1", resultSample: "a\n1" });
+    expect(out.completedAt).not.toBeNull();
+    const subs = db.select().from(suggestions).all();
+    expect(subs).toHaveLength(1);
+    expect(subs[0]).toMatchObject({ status: "pending", type: "resume_bullet.create" });
+  });
+
+  it("failed review returns lab to active and keeps the solution", async () => {
+    const { db, lab } = await setup();
+    const bad = (async () => ({ type: "done", sessionId: null, text: "", isError: true, error: "boom" })) as typeof runClaude;
+    await expect(review(db, lab.id, bad, "SELECT 2")).rejects.toThrow(/boom/);
+    expect(getLab(db, lab.id)).toMatchObject({ status: "active", solution: "SELECT 2", feedbackMd: null });
+  });
+
+  it("review reuses the lab thread on resubmit", async () => {
+    const { db, lab } = await setup();
+    await review(db, lab.id, fake("First."));
+    const first = getLab(db, lab.id)!;
+    expect(db.select().from(chatThreads).get()?.title).toBe("Lab: Slow join");
+    await review(db, lab.id, fake("Second."), "SELECT 3");
+    const second = getLab(db, lab.id)!;
+    expect(second.threadId).toBe(first.threadId);
+    expect(second.feedbackMd).toBe("Second.");
+    expect(db.select().from(chatThreads).all()).toHaveLength(1);
+    expect(db.select().from(chatThreads).get()?.title).toBe("Lab: Slow join");
+  });
+
+  it("rejects an unknown lab", async () => {
+    const { db } = await setup();
+    await expect(review(db, "nope", fake("x"))).rejects.toThrow(/not found/i);
   });
 });

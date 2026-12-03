@@ -4,6 +4,7 @@ import { getDb } from "@/server/db/client";
 import { getLab } from "@/server/lab/service";
 import { Prose } from "@/components/Prose";
 import { Badge } from "@/components/ui/badge";
+import { LabReview } from "@/components/lab/LabReview";
 import { LabWorkspace } from "@/components/lab/LabWorkspace";
 
 export default async function LabDetailPage({ params }: PageProps<"/lab/[id]">) {
@@ -39,7 +40,8 @@ export default async function LabDetailPage({ params }: PageProps<"/lab/[id]">) 
           <pre className="max-h-96 overflow-auto pt-2 font-mono text-xs whitespace-pre">{lab.setupCode}</pre>
         </details>
       )}
-      <LabWorkspace runtime={lab.runtime} setupCode={lab.setupCode} />
+      <LabWorkspace labId={lab.id} runtime={lab.runtime} setupCode={lab.setupCode} />
+      {lab.feedbackMd && <LabReview threadId={lab.threadId} feedbackMd={lab.feedbackMd} />}
     </div>
   );
 }
