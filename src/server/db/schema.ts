@@ -98,6 +98,50 @@ export const resumeBullets = sqliteTable("resume_bullets", {
   ...timestamps,
 });
 
+export const chatThreads = sqliteTable("chat_threads", {
+  id: id(),
+  title: text("title").notNull(),
+  // Two Claude sessions so --resume never carries private context into research.
+  adviceSessionId: text("advice_session_id"),
+  researchSessionId: text("research_session_id"),
+  ...timestamps,
+});
+
+export const chatMessages = sqliteTable(
+  "chat_messages",
+  {
+    id: id(),
+    threadId: text("thread_id")
+      .notNull()
+      .references(() => chatThreads.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    mode: text("mode", { enum: ["advice", "research"] }).notNull(),
+    content: text("content").notNull(),
+    invalidCount: integer("invalid_count").notNull().default(0),
+    isError: integer("is_error", { mode: "boolean" }).notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index("chat_messages_thread_idx").on(t.threadId)],
+);
+
+export const suggestions = sqliteTable(
+  "suggestions",
+  {
+    id: id(),
+    messageId: text("message_id")
+      .notNull()
+      .references(() => chatMessages.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    // The whole validated suggestion ({ type, payload }); re-validated on accept.
+    payload: text("payload", { mode: "json" }).$type<unknown>().notNull(),
+    status: text("status", { enum: ["pending", "accepted", "dismissed", "failed"] }).notNull().default("pending"),
+    error: text("error"),
+    resolvedAt: integer("resolved_at"),
+    ...timestamps,
+  },
+  (t) => [index("suggestions_message_idx").on(t.messageId)],
+);
+
 export type Goal = typeof goals.$inferSelect;
 export type PlanItem = typeof planItems.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
@@ -105,3 +149,6 @@ export type ResumeProfile = typeof resumeProfile.$inferSelect;
 export type Experience = typeof experiences.$inferSelect;
 export type Education = typeof education.$inferSelect;
 export type ResumeBullet = typeof resumeBullets.$inferSelect;
+export type ChatThread = typeof chatThreads.$inferSelect;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+export type SuggestionRow = typeof suggestions.$inferSelect;

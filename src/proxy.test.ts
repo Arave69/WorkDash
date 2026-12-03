@@ -20,4 +20,10 @@ describe("proxy", () => {
     expect(res.headers.get("location")).toBeNull();
     expect(res.headers.get("x-middleware-next")).toBe("1");
   });
+
+  it("returns 401 for an api request without a session", async () => {
+    const res = await proxy(new NextRequest("http://localhost:3000/api/claude/status", base));
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Unauthorized" });
+  });
 });

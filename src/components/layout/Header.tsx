@@ -1,6 +1,8 @@
 import { lockAction } from "@/app/login/actions";
 import { Button } from "@/components/ui/button";
 import { todayKL } from "@/lib/dates";
+import { ChatButton } from "@/components/chat/ChatButton";
+import { StatusPill } from "./StatusPill";
 
 export function Header() {
   const label = new Date(`${todayKL()}T12:00:00Z`).toLocaleDateString("en-MY", {
@@ -12,12 +14,18 @@ export function Header() {
   });
   return (
     <header className="flex items-center justify-between border-b border-border px-4 py-3 md:px-6">
-      <p className="text-sm text-text-muted">{label}</p>
-      <form action={lockAction}>
-        <Button variant="ghost" size="sm" type="submit">
-          Lock
-        </Button>
-      </form>
+      <div className="flex items-center gap-4">
+        <p className="text-sm text-text-muted">{label}</p>
+        <StatusPill />
+      </div>
+      <div className="flex items-center gap-2">
+        <ChatButton />
+        <form action={lockAction}>
+          <Button variant="ghost" size="sm" type="submit">
+            Lock
+          </Button>
+        </form>
+      </div>
     </header>
   );
 }

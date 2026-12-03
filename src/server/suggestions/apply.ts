@@ -1,0 +1,106 @@
+import { eq } from "drizzle-orm";
+import type { Db } from "@/server/db/client";
+import { experiences, goals, planItems, suggestions, tasks, type SuggestionRow } from "@/server/db/schema";
+import { suggestionSchema, type Suggestion } from "@/server/claude/protocol";
+import { createTask, setTaskStatus, updateTask } from "@/server/tasks/service";
+import { createGoal } from "@/server/goals/service";
+import { createPlanItem, updatePlanItem } from "@/server/growth/service";
+import { createBullet, createExperience } from "@/server/resume/service";
+
+type Tx = Db; // transaction handle shares the Db query API
+
+const TABLES = { goal: goals, task: tasks, "plan item": planItems, experience: experiences } as const;
+
+function need(db: Tx, what: keyof typeof TABLES, id: string | null | undefined): void {
+  if (id == null) return;
+  const t = TABLES[what];
+  if (!db.select({ id: t.id }).from(t).where(eq(t.id, id)).get()) {
+    throw new Error(`${what[0].toUpperCase()}${what.slice(1)} not found (it may have been deleted)`);
+  }
+}
+
+/** The only code path where a suggestion changes data. Throws on any problem; caller rolls back. */
+function apply(db: Tx, s: Suggestion, nowMs: number): void {
+  switch (s.type) {
+    case "task.create": {
+      const p = s.payload;
+      need(db, "goal", p.goalId);
+      need(db, "plan item", p.planItemId);
+      createTask(db, { ...p, source: "ai", priority: p.priority as 1 | 2 | 3 | undefined });
+      return;
+    }
+    case "task.update": {
+      const { id, status, ...patch } = s.payload;
+      need(db, "task", id);
+      if (Object.keys(patch).length) updateTask(db, id, patch as Parameters<typeof updateTask>[2]);
+      if (status) setTaskStatus(db, id, status, nowMs);
+      return;
+    }
+    case "goal.create":
+      createGoal(db, s.payload);
+      return;
+    case "goal.breakdown":
+      need(db, "goal", s.payload.goalId);
+      for (const t of s.payload.tasks) createTask(db, { ...t, priority: t.priority as 1 | 2 | 3 | undefined, goalId: s.payload.goalId, source: "ai" });
+      return;
+    case "plan_item.create":
+      createPlanItem(db, s.payload);
+      return;
+    case "plan_item.update": {
+      const { id, ...patch } = s.payload;
+      need(db, "plan item", id);
+      updatePlanItem(db, id, patch, nowMs);
+      return;
+    }
+    case "resume_bullet.create":
+      need(db, "experience", s.payload.experienceId);
+      need(db, "plan item", s.payload.planItemId);
+      createBullet(db, s.payload);
+      return;
+    case "experience.create": {
+      const { bullets = [], ...input } = s.payload;
+      const e = createExperience(db, input);
+      for (const text of bullets) createBullet(db, { text, experienceId: e.id });
+      return;
+    }
+  }
+}
+
+const find = (db: Db, id: string) => db.select().from(suggestions).where(eq(suggestions.id, id)).get();
+
+/** Returns null for an unknown suggestion id. Only a pending row is ever applied. */
+export function acceptSuggestion(
+  db: Db,
+  id: string,
+  nowMs: number,
+): { status: "accepted" } | { status: "failed"; error: string } | { status: "unchanged"; current: SuggestionRow["status"] } | null {
+  const row = find(db, id);
+  if (!row) return null;
+  if (row.status !== "pending") return { status: "unchanged", current: row.status };
+  try {
+    db.transaction((tx) => {
+      const parsed = suggestionSchema.safeParse(row.payload);
+      if (!parsed.success) throw new Error("Stored suggestion is no longer valid");
+      apply(tx as unknown as Tx, parsed.data, nowMs);
+      tx.update(suggestions).set({ status: "accepted", error: null, resolvedAt: nowMs }).where(eq(suggestions.id, id)).run();
+    });
+    return { status: "accepted" };
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    db.update(suggestions).set({ status: "failed", error, resolvedAt: nowMs }).where(eq(suggestions.id, id)).run();
+    return { status: "failed", error };
+  }
+}
+
+/** Returns null for an unknown suggestion id. Writes only the suggestion row. */
+export function dismissSuggestion(
+  db: Db,
+  id: string,
+  nowMs: number,
+): { status: "dismissed" } | { status: "unchanged"; current: SuggestionRow["status"] } | null {
+  const row = find(db, id);
+  if (!row) return null;
+  if (row.status !== "pending") return { status: "unchanged", current: row.status };
+  db.update(suggestions).set({ status: "dismissed", resolvedAt: nowMs }).where(eq(suggestions.id, id)).run();
+  return { status: "dismissed" };
+}

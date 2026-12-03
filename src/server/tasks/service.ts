@@ -14,7 +14,7 @@ export type NewTaskInput = {
   planItemId?: string | null;
   notes?: string;
   dueDate?: string | null;
-  source?: "manual";
+  source?: "manual" | "ai";
 };
 
 export type TaskPatch = Partial<

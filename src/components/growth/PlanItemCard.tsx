@@ -8,12 +8,15 @@ import { Button } from "@/components/ui/button";
 import { deletePlanItemAction, updatePlanItemAction } from "@/server/growth/actions";
 import { dueClass } from "@/lib/due";
 import { cn } from "@/lib/utils";
+import { DRAFT_BULLETS_PROMPT } from "@/lib/prompts";
+import { useChat } from "@/components/chat/ChatProvider";
 import { PlanItemForm } from "./PlanItemForm";
 
 const STATUS_LABEL = { planned: "Planned", in_progress: "In progress", done: "Done" } as const;
 
 export function PlanItemCard({ item, goals, today }: { item: PlanItem; goals: Option[]; today: string }) {
   const [pending, start] = useTransition();
+  const { ask } = useChat();
   const goal = goals.find((g) => g.id === item.goalId);
   const done = item.status === "done";
 
@@ -55,8 +58,8 @@ export function PlanItemCard({ item, goals, today }: { item: PlanItem; goals: Op
           Delete
         </Button>
         {done && (
-          <Button size="sm" variant="outline" disabled title="Arrives in Phase 2 with the Claude chat">
-            Draft resume bullet (Phase 2)
+          <Button size="sm" variant="outline" onClick={() => ask(DRAFT_BULLETS_PROMPT(item), "advice")}>
+            Draft resume bullet
           </Button>
         )}
       </div>

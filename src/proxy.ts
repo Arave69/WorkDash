@@ -18,6 +18,7 @@ export async function proxy(req: NextRequest) {
   if (req.method === "POST" && req.headers.has("next-action")) return NextResponse.next();
 
   const ok = await verifySession(req.cookies.get(SESSION_COOKIE)?.value, process.env.SESSION_SECRET ?? "", Date.now());
+  if (!ok && req.nextUrl.pathname.startsWith("/api/")) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!ok) return NextResponse.redirect(new URL("/login", req.url));
   return NextResponse.next();
 }

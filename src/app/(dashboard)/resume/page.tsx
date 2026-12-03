@@ -1,7 +1,7 @@
 import { getDb } from "@/server/db/client";
 import { listPlanItems } from "@/server/growth/service";
 import { getProfile, listBullets, listEducation, listExperiences, resumeAsText } from "@/server/resume/service";
-import { Button } from "@/components/ui/button";
+import { ImportResume } from "@/components/resume/ImportResume";
 import { ProfileForm } from "@/components/resume/ProfileForm";
 import { AddExperience, ExperienceSection } from "@/components/resume/ExperienceSection";
 import { EducationSection } from "@/components/resume/EducationSection";
@@ -20,9 +20,7 @@ export default function ResumePage() {
     <div className="max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="flex-1 text-xl font-semibold">Resume</h1>
-        <Button size="sm" variant="outline" disabled title="Arrives in Phase 2 with the Claude chat">
-          Import resume (Phase 2)
-        </Button>
+        <ImportResume />
         <CopyResume text={resumeAsText(db)} />
       </div>
 
