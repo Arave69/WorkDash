@@ -55,4 +55,13 @@ describe("refreshRadar", () => {
     expect(seen?.systemPrompt).not.toContain("Secret goal xyz");
     expect(seen?.resumeId).toBeUndefined();
   });
+
+  it("keeps feed errors when claude and the feeds both fail", async () => {
+    const db = createDb(":memory:");
+    db.insert(rssFeeds).values({ name: "F", url: "https://f.test/rss" }).run();
+    const run = async (): Promise<Done> => ({ ...ok(""), isError: true, error: "boom" });
+    const fetchBad = (async () => new Response("no", { status: 500 })) as unknown as typeof fetch;
+    await expect(refreshRadar(db, { today, run, fetchImpl: fetchBad })).rejects.toThrow(/boom.*1 feed also failed/);
+    expect(db.select().from(rssFeeds).get()?.lastError).toBe("HTTP 500");
+  });
 });

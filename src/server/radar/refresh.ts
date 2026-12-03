@@ -38,8 +38,6 @@ export async function refreshRadar(
     ]);
     const parsed = reply.isError ? null : parseRadarReply(reply.text);
     const claudeError = reply.isError ? (reply.error ?? "Claude returned an error") : parsed?.error;
-    if (claudeError && !fetched.items.length) throw new Error(claudeError);
-
     const errs = new Map(fetched.errors.map((e) => [e.feedId, e.error]));
     const { added } = saveRefresh(db, {
       briefing: parsed?.briefing ?? null,
@@ -47,6 +45,10 @@ export async function refreshRadar(
       feedItems: fetched.items,
       feedResults: feeds.map((f) => ({ feedId: f.id, error: errs.get(f.id) ?? null })),
     });
+    if (claudeError && !fetched.items.length) {
+      const n = fetched.errors.length;
+      throw new Error(n ? `${claudeError} (${n} feed${n === 1 ? "" : "s"} also failed)` : claudeError);
+    }
     return { added, dropped: parsed?.dropped ?? 0, feedErrors: fetched.errors.length, ...(claudeError ? { claudeError } : {}) };
   } finally {
     running = false;
