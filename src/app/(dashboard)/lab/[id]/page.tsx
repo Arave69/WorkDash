@@ -1,0 +1,45 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getDb } from "@/server/db/client";
+import { getLab } from "@/server/lab/service";
+import { Prose } from "@/components/Prose";
+import { Badge } from "@/components/ui/badge";
+import { LabWorkspace } from "@/components/lab/LabWorkspace";
+
+export default async function LabDetailPage({ params }: PageProps<"/lab/[id]">) {
+  const lab = getLab(getDb(), (await params).id);
+  if (!lab) notFound();
+
+  return (
+    <div className="space-y-4">
+      <Link href="/lab" className="text-sm text-text-muted hover:underline">
+        ← All labs
+      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-semibold">{lab.title}</h1>
+        <Badge variant="secondary">{lab.status}</Badge>
+        <span className="text-xs text-text-muted">
+          {lab.runtime} · {lab.cloud} · {lab.difficulty}
+        </span>
+      </div>
+      <section aria-label="Brief" className="rounded-lg border border-border bg-surface p-4 text-sm">
+        <Prose text={lab.briefMd} clickable />
+      </section>
+      {lab.hintsMd && (
+        <details className="rounded-lg border border-border bg-surface p-4 text-sm">
+          <summary className="cursor-pointer font-medium">Hints</summary>
+          <div className="pt-2">
+            <Prose text={lab.hintsMd} clickable />
+          </div>
+        </details>
+      )}
+      {lab.setupCode && (
+        <details className="rounded-lg border border-border bg-surface p-4 text-sm">
+          <summary className="cursor-pointer font-medium">Setup code (runs before yours)</summary>
+          <pre className="max-h-96 overflow-auto pt-2 font-mono text-xs whitespace-pre">{lab.setupCode}</pre>
+        </details>
+      )}
+      <LabWorkspace runtime={lab.runtime} setupCode={lab.setupCode} />
+    </div>
+  );
+}
