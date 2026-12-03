@@ -1,21 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { DUCKDB_PREAMBLE, bootSql } from "./duckdb";
-import { PY_LOCKDOWN, bootPython, cleanResult, lockdown, type LoadPyodide } from "./pyodide";
+import { PY_LOCKDOWN, bootPython, cleanResult, evalBlocked, lockdown, type LoadPyodide } from "./pyodide";
 import { resultSample, toResult, type Result } from "./result";
 
+const cspOn = () => true;
+
 describe("duckdb sandbox", () => {
-  it("preamble disables external access before setup", () => {
+  it("preamble disables external access first, extension auto-install/load next, and locks last", () => {
     expect(DUCKDB_PREAMBLE[0]).toBe("SET enable_external_access = false");
-    expect(DUCKDB_PREAMBLE.indexOf("SET lock_configuration = true")).toBeGreaterThan(0);
+    const lock = DUCKDB_PREAMBLE.indexOf("SET lock_configuration = true");
+    expect(lock).toBe(DUCKDB_PREAMBLE.length - 1);
+    for (const s of ["SET autoinstall_known_extensions = false", "SET autoload_known_extensions = false"]) {
+      const i = DUCKDB_PREAMBLE.indexOf(s);
+      expect(i).toBeGreaterThan(0);
+      expect(i).toBeLessThan(lock);
+    }
   });
 
   it("bootSql runs every preamble statement before the setup code", async () => {
     const ran: string[] = [];
-    await bootSql({ query: async (s: string) => void ran.push(s) }, "CREATE TABLE t AS SELECT 1");
+    expect(await bootSql({ query: async (s: string) => void ran.push(s) }, "CREATE TABLE t AS SELECT 1")).toBeUndefined();
     expect(ran).toEqual([...DUCKDB_PREAMBLE, "CREATE TABLE t AS SELECT 1"]);
   });
 
-  it("bootSql never runs setup when the preamble fails", async () => {
+  it("bootSql never runs setup when the preamble fails (preamble stays fatal)", async () => {
     const ran: string[] = [];
     const conn = {
       query: async (s: string) => {
@@ -26,7 +34,34 @@ describe("duckdb sandbox", () => {
     await expect(bootSql(conn, "SELECT 1")).rejects.toThrow("nope");
     expect(ran).toEqual([DUCKDB_PREAMBLE[0]]);
   });
+
+  it("setup failure still yields a runner and the preamble still ran", async () => {
+    const ran: string[] = [];
+    const conn = {
+      query: async (s: string) => {
+        ran.push(s);
+        if (s === "BAD SETUP") throw new Error("syntax error");
+      },
+    };
+    expect(await bootSql(conn, "BAD SETUP")).toBe("syntax error");
+    expect(ran).toEqual([...DUCKDB_PREAMBLE, "BAD SETUP"]);
+  });
 });
+
+const fakePy = (log: string[], scope: object, failSetup = false) => ({
+  loadPackage: async (names: string[]) => void log.push(`loadPackage:${names.join(",")}:fetch=${"fetch" in scope}`),
+  runPythonAsync: async (code: string) => {
+    if (code !== "SETUP") return void log.push("helpers");
+    log.push(`setup:fetch=${"fetch" in scope}:ws=${"WebSocket" in scope}`);
+    if (failSetup) throw new Error("NameError: name 'pd' is not defined");
+  },
+  setStdout: () => {},
+});
+const loader = (py: unknown, log?: string[]) =>
+  (async (opts: { indexURL: string }) => {
+    log?.push(`load:${opts.indexURL}`);
+    return py;
+  }) as unknown as LoadPyodide;
 
 describe("pyodide sandbox", () => {
   it("lockdown list covers every network-capable global", () => {
@@ -54,33 +89,49 @@ describe("pyodide sandbox", () => {
   it("bootPython locks the scope down after loading pandas and before setup code", async () => {
     const scope: Record<string, unknown> = Object.fromEntries(PY_LOCKDOWN.map((g) => [g, () => {}]));
     const log: string[] = [];
-    const py = {
-      loadPackage: async (names: string[]) => void log.push(`loadPackage:${names.join(",")}:fetch=${"fetch" in scope}`),
-      runPythonAsync: async (code: string) => void log.push(code === "SETUP" ? `setup:fetch=${"fetch" in scope}:ws=${"WebSocket" in scope}` : "helpers"),
-      setStdout: () => {},
-    };
-    const load = (async (opts: { indexURL: string }) => {
-      log.push(`load:${opts.indexURL}`);
-      return py;
-    }) as unknown as LoadPyodide;
-    await bootPython(scope, load, "SETUP", () => {});
+    const { setupError } = await bootPython(scope, loader(fakePy(log, scope), log), "SETUP", () => {}, cspOn);
+    expect(setupError).toBeUndefined();
     expect(log[0]).toBe("load:/vendor/pyodide/");
     expect(log).toContain("loadPackage:pandas:fetch=true");
     expect(log.at(-1)).toBe("setup:fetch=false:ws=false");
   });
 
-  it("bootPython runs no setup when lockdown fails", async () => {
+  it("lockdown failure is still fatal: no setup runs", async () => {
     const scope = {};
     Object.defineProperty(scope, "fetch", { value: () => {}, configurable: false });
-    let setupRan = false;
-    const py = {
-      loadPackage: async () => {},
-      runPythonAsync: async (code: string) => void (code === "SETUP" && (setupRan = true)),
-      setStdout: () => {},
-    };
-    const load = (async () => py) as unknown as LoadPyodide;
-    await expect(bootPython(scope, load, "SETUP", () => {})).rejects.toThrow();
-    expect(setupRan).toBe(false);
+    const log: string[] = [];
+    await expect(bootPython(scope, loader(fakePy(log, scope)), "SETUP", () => {}, cspOn)).rejects.toThrow("lockdown");
+    expect(log.some((l) => l.startsWith("setup"))).toBe(false);
+  });
+
+  it("setup failure still yields a runner after lockdown", async () => {
+    const scope: Record<string, unknown> = Object.fromEntries(PY_LOCKDOWN.map((g) => [g, () => {}]));
+    const log: string[] = [];
+    const py = fakePy(log, scope, true);
+    const booted = await bootPython(scope, loader(py), "SETUP", () => {}, cspOn);
+    expect(booted.py).toBe(py);
+    expect(booted.setupError).toContain("NameError");
+    expect(log.at(-1)).toBe("setup:fetch=false:ws=false");
+  });
+
+  it("CSP probe passing allows setup", async () => {
+    const scope = {};
+    const log: string[] = [];
+    let probed = false;
+    await bootPython(scope, loader(fakePy(log, scope)), "SETUP", () => {}, () => (probed = true));
+    expect(probed).toBe(true);
+    expect(log.some((l) => l.startsWith("setup"))).toBe(true);
+  });
+
+  it("missing CSP aborts before setup", async () => {
+    const scope = {};
+    const log: string[] = [];
+    await expect(bootPython(scope, loader(fakePy(log, scope)), "SETUP", () => {}, () => false)).rejects.toThrow("Sandbox CSP missing");
+    expect(log.some((l) => l.startsWith("setup"))).toBe(false);
+  });
+
+  it("the default CSP probe sees eval as allowed outside a locked-down worker", () => {
+    expect(evalBlocked()).toBe(false); // Node allows eval, so a worker without CSP would fail closed
   });
 });
 

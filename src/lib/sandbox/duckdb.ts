@@ -1,17 +1,26 @@
 import { errorResult, toResult, type Result } from "./result";
 
 /** Runs before any setup or owner SQL: no files, URLs or extension loads, and no way to switch that back on. */
-export const DUCKDB_PREAMBLE: string[] = ["SET enable_external_access = false", "SET lock_configuration = true"];
+export const DUCKDB_PREAMBLE: string[] = [
+  "SET enable_external_access = false",
+  "SET autoinstall_known_extensions = false",
+  "SET autoload_known_extensions = false",
+  "SET lock_configuration = true",
+];
 
 const CAP = 200;
 
-/** Preamble first, then setup; a failing preamble throws before setup runs. */
-export async function bootSql(conn: { query(sql: string): Promise<unknown> }, setupCode: string | null): Promise<void> {
+/** Preamble first (a failure throws before setup runs), then setup; a setup error is returned so the lab stays usable. */
+export async function bootSql(conn: { query(sql: string): Promise<unknown> }, setupCode: string | null): Promise<string | undefined> {
   for (const s of DUCKDB_PREAMBLE) await conn.query(s);
-  if (setupCode?.trim()) await conn.query(setupCode);
+  try {
+    if (setupCode?.trim()) await conn.query(setupCode);
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
 }
 
-export type SqlLab = { run(sql: string): Promise<Result>; close(): void };
+export type SqlLab = { run(sql: string): Promise<Result>; close(): void; setupError?: string };
 
 /** DuckDB runs in its own worker (same-origin vendor files); only Arrow rows come back to this thread. */
 export async function openSqlLab(setupCode: string | null, signal?: AbortSignal): Promise<SqlLab> {
@@ -38,13 +47,12 @@ export async function openSqlLab(setupCode: string | null, signal?: AbortSignal)
     await db.instantiate(bundle.mainModule);
     await db.open({ query: { castTimestampToDate: true, castDecimalToDouble: true } });
     const conn = await db.connect();
-    await bootSql(conn, setupCode);
-    return conn;
+    return { conn, setupError: await bootSql(conn, setupCode) };
   };
   const booting = boot();
   booting.catch(() => {}); // a late failure after Stop is not an error
   try {
-    const conn = await Promise.race([booting, aborted]);
+    const { conn, setupError } = await Promise.race([booting, aborted]);
     const run = async (sql: string): Promise<Result> => {
       try {
         const t = await conn.query(sql);
@@ -58,7 +66,7 @@ export async function openSqlLab(setupCode: string | null, signal?: AbortSignal)
         return errorResult(e);
       }
     };
-    return { run: (sql) => Promise.race([run(sql), stopped]), close };
+    return { run: (sql) => Promise.race([run(sql), stopped]), close, setupError };
   } catch (e) {
     close();
     throw e;

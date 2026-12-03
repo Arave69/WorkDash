@@ -34,7 +34,11 @@ export const PY_LOCKDOWN = [
 export function lockdown(scope: object): void {
   for (const name of PY_LOCKDOWN) {
     for (let o: object | null = scope; o; o = Object.getPrototypeOf(o)) {
-      if (Object.prototype.hasOwnProperty.call(o, name)) delete (o as Record<string, unknown>)[name];
+      try {
+        if (Object.prototype.hasOwnProperty.call(o, name)) delete (o as Record<string, unknown>)[name];
+      } catch {
+        // non-configurable: reported below
+      }
     }
     if (name in scope) throw new Error(`Sandbox lockdown failed: ${name} is still reachable`);
   }
@@ -61,15 +65,44 @@ def __cc_result(v):
     return json.dumps({"columns": ["value"], "rows": [[repr(v)]]})
 `;
 
-/** Worker side: load runtime and pandas, lock the scope down, then (only then) run setup code. */
-export async function bootPython(scope: object, load: LoadPyodide, setupCode: string | null, onStdout: (line: string) => void) {
+/**
+ * True when this context cannot compile JS from strings, i.e. the worker CSP
+ * (no 'unsafe-eval', see next.config.ts) is in force. Without it, lab code could
+ * reach import() via js.Function and send cookie-bearing requests.
+ */
+export function evalBlocked(): boolean {
+  try {
+    new Function("");
+    return false;
+  } catch (e) {
+    return e instanceof EvalError;
+  }
+}
+
+/**
+ * Worker side: load runtime and pandas, lock the scope down, check the CSP,
+ * then (only then) run setup code. Lockdown and CSP failures are fatal; a
+ * setup error is returned so the lab stays usable.
+ */
+export async function bootPython(
+  scope: object,
+  load: LoadPyodide,
+  setupCode: string | null,
+  onStdout: (line: string) => void,
+  cspInForce: () => boolean = evalBlocked,
+): Promise<{ py: PyodideInterface; setupError?: string }> {
   const py = await load({ indexURL: PYODIDE_INDEX });
   await py.loadPackage(["pandas"]);
   await py.runPythonAsync(HELPERS);
   py.setStdout({ batched: onStdout });
   lockdown(scope);
-  if (setupCode?.trim()) await py.runPythonAsync(setupCode);
-  return py as PyodideInterface;
+  if (!cspInForce()) throw new Error("Sandbox CSP missing: refusing to run lab code");
+  try {
+    if (setupCode?.trim()) await py.runPythonAsync(setupCode);
+    return { py };
+  } catch (e) {
+    return { py, setupError: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** Worker side: run owner code, return its last expression as rows plus captured stdout. */

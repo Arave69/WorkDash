@@ -1,6 +1,6 @@
 import { errorResult, toResult, type Result } from "./result";
 
-export { PY_LOCKDOWN, bootPython, lockdown, type LoadPyodide } from "./pyodide-boot";
+export { PY_LOCKDOWN, bootPython, evalBlocked, lockdown, type LoadPyodide } from "./pyodide-boot";
 
 /** Sandboxed code can postMessage anything, so keep only well-shaped data. */
 export function cleanResult(r: unknown): Result {
@@ -15,8 +15,8 @@ export function cleanResult(r: unknown): Result {
   };
 }
 
-export type PythonLab = { run(code: string): Promise<Result>; close(): void };
-type FromWorker = { type: "ready" } | { type: "failed"; error: string } | { type: "result"; id: number; result: Result };
+export type PythonLab = { run(code: string): Promise<Result>; close(): void; setupError?: string };
+type FromWorker = { type: "ready"; setupError?: unknown } | { type: "failed"; error: string } | { type: "result"; id: number; result: Result };
 
 /** Main side: Pyodide lives in a dedicated worker; Stop (close) terminates it, so a `while True` cannot freeze the page. */
 export function openPythonLab(setupCode: string | null, signal?: AbortSignal): Promise<PythonLab> {
@@ -48,6 +48,7 @@ export function openPythonLab(setupCode: string | null, signal?: AbortSignal): P
               worker.postMessage({ type: "run", id, code });
             }),
           close: () => close(),
+          setupError: typeof m.setupError === "string" ? m.setupError : undefined,
         });
       } else if (m.type === "failed") close(m.error);
       else if (m.type === "result") {
