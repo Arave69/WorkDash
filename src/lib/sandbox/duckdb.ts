@@ -1,4 +1,5 @@
 import { errorResult, toResult, type Result } from "./result";
+import { watchWorker, type Runner } from "./session";
 
 /** Runs before any setup or owner SQL: no files, URLs or extension loads, and no way to switch that back on. */
 export const DUCKDB_PREAMBLE: string[] = [
@@ -20,7 +21,7 @@ export async function bootSql(conn: { query(sql: string): Promise<unknown> }, se
   }
 }
 
-export type SqlLab = { run(sql: string): Promise<Result>; close(): void; setupError?: string };
+export type SqlLab = Runner;
 
 /** DuckDB runs in its own worker (same-origin vendor files); only Arrow rows come back to this thread. */
 export async function openSqlLab(setupCode: string | null, signal?: AbortSignal): Promise<SqlLab> {
@@ -34,14 +35,24 @@ export async function openSqlLab(setupCode: string | null, signal?: AbortSignal)
   const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
   let stop!: (r: Result) => void;
   const stopped = new Promise<Result>((res) => (stop = res));
-  const close = () => {
-    stop(errorResult("Stopped"));
-    void db.terminate().catch(() => worker.terminate());
+  let dead: string | null = null;
+  // Stop or a crash: pending runs end with `why` (AsyncDuckDB drops pending requests on a worker error without settling them).
+  const close = (why = "Stopped") => {
+    if (dead) return;
+    dead = why;
+    stop(errorResult(why));
+    worker.terminate();
+    try {
+      void Promise.resolve(db.terminate()).catch(() => {});
+    } catch {
+      // worker already gone
+    }
   };
   const aborted = stopped.then((r) => Promise.reject(new Error(r.error)));
   aborted.catch(() => {});
-  signal?.addEventListener("abort", close, { once: true });
+  signal?.addEventListener("abort", () => close(), { once: true });
   if (signal?.aborted) close();
+  watchWorker(worker, "SQL", close);
   // A terminated worker never answers, so every boot step races the Stop signal.
   const boot = async () => {
     await db.instantiate(bundle.mainModule);
@@ -66,7 +77,7 @@ export async function openSqlLab(setupCode: string | null, signal?: AbortSignal)
         return errorResult(e);
       }
     };
-    return { run: (sql) => Promise.race([run(sql), stopped]), close, setupError };
+    return { run: (sql) => Promise.race([run(sql), stopped]), close: () => close(), alive: () => dead === null, setupError };
   } catch (e) {
     close();
     throw e;

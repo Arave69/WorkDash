@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Lab } from "@/server/db/schema";
-import { errorResult, type Result } from "@/lib/sandbox/result";
+import type { Result } from "@/lib/sandbox/result";
+import { labSession, type Runner } from "@/lib/sandbox/session";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { CodeEditor } from "./CodeEditor";
 import { ResultTable } from "./ResultTable";
-
-type Runner = { run(code: string): Promise<Result>; close(): void; setupError?: string };
 
 const STARTER = {
   sql: "-- Write your query, then press Ctrl+Enter\n",
@@ -27,11 +26,11 @@ export function LabWorkspace({ runtime, setupCode }: { runtime: Lab["runtime"]; 
   const [status, setStatus] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
-  const lab = useRef<Promise<Runner> | null>(null);
-  const ctl = useRef<AbortController | null>(null);
+  // Starts, reuses and (after Stop, a crash or a failed start) drops the sandbox runner.
+  const [session] = useState(() => labSession((signal) => open(runtime === "sql" ? "sql" : "python", setupCode, signal)));
   const running = useRef(false);
 
-  useEffect(() => () => ctl.current?.abort(), []);
+  useEffect(() => () => session.stop(), [session]);
 
   if (runtime === "text") {
     return (
@@ -42,42 +41,26 @@ export function LabWorkspace({ runtime, setupCode }: { runtime: Lab["runtime"]; 
   }
 
   async function run() {
-    if (running.current || runtime === "text") return;
+    if (running.current) return;
     running.current = true;
     setBusy(true);
     setResult(null);
     try {
-      if (!lab.current) {
-        ctl.current = new AbortController();
-        setSetupError(null);
-        setStatus(runtime === "python" ? "Starting Python and pandas (first run can take a while)…" : "Starting DuckDB…");
-        lab.current = open(runtime, setupCode, ctl.current.signal).then(
-          (r) => {
-            // Shown once per start; the lab stays usable without the setup data.
-            if (r.setupError) setSetupError(r.setupError);
-            return r;
+      setResult(
+        await session.run(code, {
+          onStarting: () => {
+            setSetupError(null);
+            setStatus(runtime === "python" ? "Starting Python and pandas (first run can take a while)…" : "Starting DuckDB…");
           },
-          (e) => {
-            throw new Error(`Could not start the lab: ${e instanceof Error ? e.message : String(e)}`);
-          },
-        );
-      }
-      const runner = await lab.current;
-      setStatus("Running…");
-      setResult(await runner.run(code));
-    } catch (e) {
-      lab.current = null;
-      setResult(errorResult(e));
+          onSetupError: setSetupError, // shown once per start; the lab stays usable without the setup data
+          onRunning: () => setStatus("Running…"),
+        }),
+      );
     } finally {
       running.current = false;
       setBusy(false);
       setStatus(null);
     }
-  }
-
-  function stop() {
-    ctl.current?.abort(); // terminates the worker; the next Run starts a fresh one
-    lab.current = null;
   }
 
   return (
@@ -89,7 +72,7 @@ export function LabWorkspace({ runtime, setupCode }: { runtime: Lab["runtime"]; 
           Run
         </Button>
         {busy && (
-          <Button variant="ghost" onClick={stop}>
+          <Button variant="ghost" onClick={() => session.stop()}>
             Stop
           </Button>
         )}

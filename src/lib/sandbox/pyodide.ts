@@ -1,6 +1,7 @@
 import { errorResult, toResult, type Result } from "./result";
+import { crashMessage, watchWorker, type Runner } from "./session";
 
-export { PY_LOCKDOWN, bootPython, evalBlocked, lockdown, type LoadPyodide } from "./pyodide-boot";
+export { PY_LOCKDOWN, bootPython, evalBlocked, forwardCrashes, lockdown, type LoadPyodide } from "./pyodide-boot";
 
 /** Sandboxed code can postMessage anything, so keep only well-shaped data. */
 export function cleanResult(r: unknown): Result {
@@ -15,12 +16,22 @@ export function cleanResult(r: unknown): Result {
   };
 }
 
-export type PythonLab = { run(code: string): Promise<Result>; close(): void; setupError?: string };
-type FromWorker = { type: "ready"; setupError?: unknown } | { type: "failed"; error: string } | { type: "result"; id: number; result: Result };
+export type PythonLab = Runner;
+type FromWorker =
+  | { type: "ready"; setupError?: unknown }
+  | { type: "failed"; error: string }
+  | { type: "crashed"; error?: unknown }
+  | { type: "result"; id: number; result: Result };
 
-/** Main side: Pyodide lives in a dedicated worker; Stop (close) terminates it, so a `while True` cannot freeze the page. */
-export function openPythonLab(setupCode: string | null, signal?: AbortSignal): Promise<PythonLab> {
-  const worker = new Worker(new URL("./pyodide.worker.ts", import.meta.url), { type: "module" });
+const newWorker = () => new Worker(new URL("./pyodide.worker.ts", import.meta.url), { type: "module" });
+
+/**
+ * Main side: Pyodide lives in a dedicated worker. Stop (close) or any worker
+ * crash terminates it and ends pending runs with an error, so neither a
+ * `while True` nor a fatal Pyodide error can leave a run waiting forever.
+ */
+export function openPythonLab(setupCode: string | null, signal?: AbortSignal, makeWorker: () => Worker = newWorker): Promise<PythonLab> {
+  const worker = makeWorker();
   const pending = new Map<number, (r: Result) => void>();
   let nextId = 0;
   let dead: string | null = null;
@@ -35,7 +46,7 @@ export function openPythonLab(setupCode: string | null, signal?: AbortSignal): P
     };
     if (signal?.aborted) return close();
     signal?.addEventListener("abort", () => close(), { once: true });
-    worker.onerror = (e) => close(e.message || "Python worker crashed");
+    watchWorker(worker, "Python", close);
     worker.onmessage = (e: MessageEvent<FromWorker>) => {
       const m = e.data;
       if (m.type === "ready") {
@@ -48,9 +59,11 @@ export function openPythonLab(setupCode: string | null, signal?: AbortSignal): P
               worker.postMessage({ type: "run", id, code });
             }),
           close: () => close(),
+          alive: () => dead === null,
           setupError: typeof m.setupError === "string" ? m.setupError : undefined,
         });
       } else if (m.type === "failed") close(m.error);
+      else if (m.type === "crashed") close(crashMessage("Python", typeof m.error === "string" ? m.error : ""));
       else if (m.type === "result") {
         pending.get(m.id)?.(cleanResult(m.result));
         pending.delete(m.id);

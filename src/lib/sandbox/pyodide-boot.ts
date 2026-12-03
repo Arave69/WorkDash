@@ -120,3 +120,14 @@ export async function runPython(py: PyodideInterface, code: string, out: string[
     return errorResult(e, out.join("\n") || undefined);
   }
 }
+
+const reasonText = (r: unknown) => (r instanceof Error ? r.message : typeof r === "string" ? r : String(r ?? ""));
+
+/**
+ * Worker side: a fatal Pyodide error surfaces as an unhandled rejection (or an
+ * uncaught error) and leaves the pending run unanswered, so tell the page.
+ */
+export function forwardCrashes(scope: EventTarget, post: (m: { type: "crashed"; error: string }) => void): void {
+  scope.addEventListener("unhandledrejection", (e) => post({ type: "crashed", error: reasonText((e as PromiseRejectionEvent).reason) }));
+  scope.addEventListener("error", (e) => post({ type: "crashed", error: reasonText((e as ErrorEvent).message) }));
+}
