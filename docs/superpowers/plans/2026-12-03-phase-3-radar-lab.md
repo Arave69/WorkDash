@@ -47,6 +47,23 @@
 4. **Generated setup SQL tries to read a remote URL or attach a file.** It fails inside DuckDB, because external access is switched off *before* the setup runs. A failing setup shows its error, and the lab still opens. (Task 8 test `preamble disables external access before setup`; browser check.)
 5. **An RSS feed is down, slow, huge or not XML.** That feed is skipped with a note, the other feeds and the Claude items still save, and the refresh succeeds. (Task 4 test `a failing feed does not fail the merge`.)
 
+## Execution routing (owner's mix, see `CLAUDE.md`)
+
+| Task | Agent | Why |
+|---|---|---|
+| 1 Tables | `senior-architect` | schema + migration |
+| 2 `radar_item.save` + applier | `senior-architect` | the only Claude→DB write path |
+| 3 Advice links plain text | `feature-builder` | small; security intent stated in the task |
+| 4 Radar service | `feature-builder` | parsing, dedupe, RSS |
+| 5 Refresh route + page | `feature-builder` | route, UI, concurrency flag is simple |
+| 6 Lab generation | `feature-builder` | service + route |
+| 7 Vendor script | `feature-builder` | build script with hash checks |
+| 8 Lab page + sandboxes | `senior-architect` | untrusted code in the browser sandbox |
+| 9 Lab review | `feature-builder` | reuses `sendMessage` + cards |
+| 10 Docs | `fast-worker` | README only |
+
+After every task: `fast-worker` runs `npx tsc --noEmit`, `npm run lint`, `npm test` in parallel. Final whole-branch review: `senior-architect`. Browser checks stay with the main session.
+
 ---
 
 ### Task 1: Phase 3 tables
@@ -241,6 +258,7 @@
 - Modify: `package.json`, `.gitignore`, `scripts/setup.ts`, `README.md`
   - `package.json`: add `@duckdb/duckdb-wasm@1.33.1-dev57.0`, `pyodide@314.0.8` (pinned, no caret), the CodeMirror packages, and the script `"vendor": "tsx scripts/vendor.ts"`.
   - `.gitignore`: `/public/vendor/`.
+  - `vitest.config.mts`: `include` adds `"scripts/**/*.test.ts"` (today it only runs `src/**`).
   - `scripts/setup.ts`: runs vendor at its end.
 
 **Interfaces:**
