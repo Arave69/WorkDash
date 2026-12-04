@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { fmtMin } from "@/lib/format";
 import { TaskEditDialog, type Option } from "./TaskEditDialog";
 
-const PRIORITY = { 1: "High", 2: "Med", 3: "Low" } as const;
+export const PRIORITY = { 1: "High", 2: "Med", 3: "Low" } as const;
 
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(() => Date.now());
@@ -46,6 +46,7 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
           {task.estimateMin != null && ` · est ${fmtMin(task.estimateMin)}`}
           {task.actualMin > 0 && ` · actual ${fmtMin(task.actualMin)}`}
           {task.status === "in_progress" && " · in progress"}
+          {task.source === "email" && " · from email"}
           {showSchedule && task.scheduledFor && ` · ${task.scheduledFor === today ? "today" : task.scheduledFor}`}
           {task.dueDate && (
             <span className={cn(task.dueDate < today && !done ? "text-danger" : "")}> · due {task.dueDate}</span>

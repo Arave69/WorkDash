@@ -3,6 +3,7 @@ import { getDb } from "@/server/db/client";
 import { listTasks, type TaskStatus } from "@/server/tasks/service";
 import { linkOptions } from "@/server/options";
 import { QuickAdd } from "@/components/tasks/QuickAdd";
+import { EmailImportDialog } from "@/components/tasks/EmailImportDialog";
 import { TaskList } from "@/components/tasks/TaskList";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +23,12 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
   return (
     <div className="space-y-4">
       <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Tasks</h1>
-      <QuickAdd scheduleToday={false} placeholder="Add to backlog… (end with ~30m to estimate)" />
+      <div className="flex items-start gap-2">
+        <div className="flex-1">
+          <QuickAdd scheduleToday={false} placeholder="Add to backlog… (end with ~30m to estimate)" />
+        </div>
+        <EmailImportDialog />
+      </div>
       <nav aria-label="Filter by status" className="flex gap-1">
         {FILTERS.map((f) => {
           const active = (status ?? "all") === f.key;
