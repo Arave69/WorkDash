@@ -113,7 +113,7 @@
     @apply text-foreground;
     background:
       radial-gradient(900px 500px at 50% 35%, rgba(79,195,209,0.10), transparent 70%),
-      radial-gradient(600px 400px at 85% 90%, rgba(111,181,154,0.07), transparent 70%),
+      radial-gradient(600px 400px at 85% 90%, rgba(124,188,163,0.07), transparent 70%),
       linear-gradient(rgba(79,195,209,0.04) 1px, transparent 1px) 0 0 / 32px 32px,
       linear-gradient(90deg, rgba(79,195,209,0.04) 1px, transparent 1px) 0 0 / 32px 32px,
       /* citadel art is local-only (public/local); if missing, the plain background shows */
@@ -211,9 +211,9 @@
 @keyframes hud-spin { to { transform: rotate(360deg); } }
 @keyframes sweep { from { left: -30%; } to { left: 100%; } }
 @keyframes hud-ping {
-  0% { box-shadow: 0 0 0 0 rgba(111,181,154,0.6); }
-  70% { box-shadow: 0 0 0 8px rgba(111,181,154,0); }
-  100% { box-shadow: 0 0 0 0 rgba(111,181,154,0); }
+  0% { box-shadow: 0 0 0 0 rgba(124,188,163,0.6); }
+  70% { box-shadow: 0 0 0 8px rgba(124,188,163,0); }
+  100% { box-shadow: 0 0 0 0 rgba(124,188,163,0); }
 }
 
 .animate-boot { animation: boot 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
