@@ -4,30 +4,35 @@
 
 /* ============================================================
    THEME — edit here to restyle the whole app.
-   Eye-safe dark palette: no pure white text, no neon, no glow.
+   Dark HUD palette: soft glow on accents only (big numbers, rings,
+   active nav, brand label, status dot, focus); text stays off-white,
+   never pure white and never glowing.
    ============================================================ */
 :root {
   color-scheme: dark;
 
-  --cc-bg: #0f1117;          /* page */
-  --cc-surface: #161922;     /* cards, panels */
-  --cc-surface-2: #1d2130;   /* hover, inputs */
-  --cc-border: #2a2f3d;      /* dividers */
-  --cc-text: #e2e8f0;        /* body text */
-  --cc-text-muted: #94a3b8;  /* secondary text */
-  --cc-accent: #7c9cbf;      /* muted steel blue */
-  --cc-success: #7fa88a;     /* done */
-  --cc-warning: #c9a96e;     /* due soon */
-  --cc-danger: #c47f7f;      /* overdue / errors */
+  --cc-bg: #070D12;                      /* page */
+  --cc-surface: rgba(14,28,36,0.55);     /* glass panel */
+  --cc-surface-2: rgba(22,40,50,0.6);    /* inputs, hover, stat tiles */
+  --cc-border: rgba(79,195,209,0.22);    /* thin cyan line */
+  --cc-border-strong: rgba(79,195,209,0.55); /* hover, brackets, checkboxes */
+  --cc-text: #D5E3E8;                    /* body text */
+  --cc-text-muted: #7F98A3;              /* secondary text */
+  --cc-accent: #4FC3D1;                  /* cyan accent */
+  --cc-success: #6FB59A;                 /* done */
+  --cc-warning: #D1A866;                 /* due soon */
+  --cc-danger: #D27C7C;                  /* overdue / errors */
+  --cc-glow: 0 0 10px rgba(79,195,209,0.45); /* soft glow */
+  --cc-overlay: #0C1820;                 /* opaque dialogs, menus, chat */
 
-  --radius: 0.5rem;
+  --radius: 0.125rem;
 
   /* shadcn/ui semantic variables, mapped onto the palette above */
   --background: var(--cc-bg);
   --foreground: var(--cc-text);
   --card: var(--cc-surface);
   --card-foreground: var(--cc-text);
-  --popover: var(--cc-surface);
+  --popover: var(--cc-overlay);
   --popover-foreground: var(--cc-text);
   --primary: var(--cc-accent);
   --primary-foreground: var(--cc-bg);
@@ -56,6 +61,8 @@
   --color-bg: var(--cc-bg);
   --color-surface: var(--cc-surface);
   --color-surface-2: var(--cc-surface-2);
+  --color-border-strong: var(--cc-border-strong);
+  --color-overlay: var(--cc-overlay);
   --color-text: var(--cc-text);
   --color-text-muted: var(--cc-text-muted);
   --color-brand: var(--cc-accent);
@@ -69,6 +76,8 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-geist-sans);
+  --font-hud: var(--font-share-tech-mono);
+  --shadow-glow: var(--cc-glow);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -101,7 +110,18 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+    background:
+      radial-gradient(900px 500px at 50% 35%, rgba(79,195,209,0.10), transparent 70%),
+      radial-gradient(600px 400px at 85% 90%, rgba(111,181,154,0.07), transparent 70%),
+      linear-gradient(rgba(79,195,209,0.04) 1px, transparent 1px) 0 0 / 32px 32px,
+      linear-gradient(90deg, rgba(79,195,209,0.04) 1px, transparent 1px) 0 0 / 32px 32px,
+      var(--cc-bg);
+    background-attachment: fixed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--cc-accent);
+    box-shadow: var(--cc-glow);
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -109,5 +129,90 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* HUD glass panel: brackets + boot animation. Stagger via inline --i.
+   Padding is left to the component so Card keeps its own spacing. */
+@layer components {
+  .hud-panel {
+    position: relative;
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    backdrop-filter: blur(14px) saturate(140%);
+    animation: boot 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 80ms);
+    transition: border-color 0.25s;
+  }
+  .hud-panel:hover {
+    border-color: var(--cc-border-strong);
+  }
+  .hud-panel::before,
+  .hud-panel::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--cc-accent);
+    opacity: 0.8;
+    pointer-events: none;
+  }
+  .hud-panel::before {
+    top: -1px;
+    left: -1px;
+    border-right: 0;
+    border-bottom: 0;
+  }
+  .hud-panel::after {
+    bottom: -1px;
+    right: -1px;
+    border-left: 0;
+    border-top: 0;
+  }
+  .hud-title {
+    margin: 0 0 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-hud), ui-monospace, monospace;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cc-accent);
+  }
+}
+
+@keyframes boot {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes draw {
+  from { stroke-dashoffset: var(--len, 534); }
+  to { stroke-dashoffset: var(--off, 0); }
+}
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes sweep { from { left: -30%; } to { left: 100%; } }
+@keyframes ping {
+  0% { box-shadow: 0 0 0 0 rgba(111,181,154,0.6); }
+  70% { box-shadow: 0 0 0 8px rgba(111,181,154,0); }
+  100% { box-shadow: 0 0 0 0 rgba(111,181,154,0); }
+}
+
+.animate-boot { animation: boot 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.animate-draw { animation: draw 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.animate-grow {
+  transform-origin: bottom;
+  animation: grow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.animate-spin-slow { animation: spin 24s linear infinite; transform-origin: 50% 50%; }
+.animate-spin-rev { animation: spin 40s linear infinite reverse; transform-origin: 50% 50%; }
+.animate-sweep { animation: sweep 3.5s linear infinite; }
+.animate-ping-dot { animation: ping 2s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

@@ -32,7 +32,7 @@ Non-goals
 Anti-goals (would count as failure even if it "works")
 - Any path where Claude, a web page, or an email can change data or run commands on the laptop without the owner clicking.
 - Ingesting the whole inbox or whole Drive.
-- Bright white text, neon accents, or glare.
+- Pure white text, glowing body text, or glare.
 - A recurring cost appearing later.
 
 ## 3. Constraints
@@ -220,18 +220,20 @@ Theme tokens (in `globals.css`, exposed to Tailwind via `@theme`):
 
 | token | value | use |
 |---|---|---|
-| `--bg` | `#0F1117` | page |
-| `--surface` | `#161922` | cards, panels |
-| `--surface-2` | `#1D2130` | hover, inputs |
-| `--border` | `#2A2F3D` | dividers |
-| `--text` | `#E2E8F0` | body |
-| `--text-muted` | `#94A3B8` | secondary |
-| `--accent` | `#7C9CBF` | muted steel blue |
-| `--success` | `#7FA88A` | done |
-| `--warning` | `#C9A96E` | due soon |
-| `--danger` | `#C47F7F` | overdue / errors |
+| `--cc-bg` | `#070D12` | page |
+| `--cc-surface` | `rgba(14,28,36,0.55)` | glass panel |
+| `--cc-surface-2` | `rgba(22,40,50,0.6)` | inputs, hover, stat tiles |
+| `--cc-border` | `rgba(79,195,209,0.22)` | thin cyan line |
+| `--cc-border-strong` | `rgba(79,195,209,0.55)` | hover, brackets, checkboxes |
+| `--cc-text` | `#D5E3E8` | body (off-white) |
+| `--cc-text-muted` | `#7F98A3` | secondary |
+| `--cc-accent` | `#4FC3D1` | cyan accent |
+| `--cc-success` | `#6FB59A` | done |
+| `--cc-warning` | `#D1A866` | due soon |
+| `--cc-danger` | `#D27C7C` | overdue / errors |
+| `--cc-glow` | `0 0 10px rgba(79,195,209,0.45)` | soft glow |
 
-No pure white, no glow, no saturated neon. Body text contrast ≥ WCAG AA against `--surface`.
+Soft glow on accents only (big numbers, rings, active nav, focus); text stays off-white; no pure white. Body text contrast ≥ WCAG AA against `--cc-bg`.
 
 Layout:
 ```
