@@ -22,6 +22,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
 
   return (
     <div className="space-y-4">
+      <div className="hud-strip space-y-3 p-3">
       <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Tasks</h1>
       <div className="flex items-start gap-2">
         <div className="flex-1">
@@ -44,6 +45,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
           );
         })}
       </nav>
+      </div>
       <TaskList tasks={listTasks(db, { status })} goals={goals} planItems={planItems} showSchedule />
     </div>
   );

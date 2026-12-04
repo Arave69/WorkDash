@@ -32,7 +32,7 @@ export default async function RadarPage({ searchParams }: PageProps<"/radar">) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="hud-strip flex flex-wrap items-center justify-between gap-2 p-3">
         <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Radar</h1>
         <RefreshButton />
       </div>
@@ -41,7 +41,7 @@ export default async function RadarPage({ searchParams }: PageProps<"/radar">) {
           <Prose text={briefing.contentMd} clickable />
         </section>
       )}
-      <nav aria-label="Status" className="flex gap-1">
+      <nav aria-label="Status" className="hud-strip flex gap-1 p-2">
         {STATUSES.map((s) => (
           <Link
             key={s.value}
@@ -53,13 +53,13 @@ export default async function RadarPage({ searchParams }: PageProps<"/radar">) {
           </Link>
         ))}
       </nav>
-      {!items.length && <p className="py-6 text-center text-sm text-text-muted">Nothing here yet.</p>}
+      {!items.length && <p className="hud-strip py-6 text-center text-sm text-text-muted">Nothing here yet.</p>}
       {CATEGORIES.map((c) => {
         const group = items.filter((i) => i.category === c);
         return (
           group.length > 0 && (
             <section key={c} className="space-y-2">
-              <h2 className="hud-title">{CATEGORY_LABEL[c]}</h2>
+              <h2 className="hud-title hud-strip px-3 py-2">{CATEGORY_LABEL[c]}</h2>
               <div className="grid gap-2 xl:grid-cols-2">
                 {group.map((i) => (
                   <RadarItemRow key={i.id} item={i} />

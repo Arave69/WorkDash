@@ -13,6 +13,7 @@ export default async function LabDetailPage({ params }: PageProps<"/lab/[id]">) 
 
   return (
     <div className="space-y-4">
+      <div className="hud-strip space-y-2 p-3">
       <Link href="/lab" className="text-sm text-text-muted hover:underline">
         ← All labs
       </Link>
@@ -22,6 +23,7 @@ export default async function LabDetailPage({ params }: PageProps<"/lab/[id]">) 
         <span className="text-xs text-text-muted">
           {lab.runtime} · {lab.cloud} · {lab.difficulty}
         </span>
+      </div>
       </div>
       <section aria-label="Brief" className="hud-panel p-4 text-sm">
         <Prose text={lab.briefMd} clickable />

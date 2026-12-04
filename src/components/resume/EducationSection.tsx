@@ -27,7 +27,7 @@ export function EducationSection({ items }: { items: Education[] }) {
   const [pending, start] = useTransition();
   return (
     <section aria-labelledby="edu" className={`space-y-3 ${pending ? "opacity-60" : ""}`}>
-      <div className="flex items-center justify-between">
+      <div className="hud-strip flex items-center justify-between p-3">
         <h2 id="edu" className="hud-title">
           Education
         </h2>

@@ -18,6 +18,7 @@ export default async function GrowthPage({ searchParams }: PageProps<"/growth">)
 
   return (
     <div className="space-y-4">
+      <div className="hud-strip space-y-3 p-3">
       <div className="flex items-center justify-between gap-2">
         <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Growth</h1>
         <PlanItemForm kind={kind} goals={goals} />
@@ -34,7 +35,8 @@ export default async function GrowthPage({ searchParams }: PageProps<"/growth">)
           </Link>
         ))}
       </nav>
-      {!items.length && <p className="py-6 text-center text-sm text-text-muted">No {KIND_LABEL[kind].toLowerCase()}s yet.</p>}
+      </div>
+      {!items.length && <p className="hud-strip py-6 text-center text-sm text-text-muted">No {KIND_LABEL[kind].toLowerCase()}s yet.</p>}
       <div className="grid gap-4 xl:grid-cols-2">
         {items.map((p) => (
           <PlanItemCard key={p.id} item={p} goals={goals} today={today} />

@@ -185,6 +185,18 @@
     text-transform: uppercase;
     color: var(--cc-accent);
   }
+  /* Glass backing for text that sits directly on the page background. */
+  .hud-strip {
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    backdrop-filter: blur(12px);
+  }
+  /* A strip inside a panel adds nothing: the panel already backs the text. */
+  .hud-panel .hud-strip {
+    background: none;
+    border: 0;
+    backdrop-filter: none;
+  }
 }
 
 @keyframes boot {

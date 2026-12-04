@@ -28,9 +28,9 @@ export default function TodayPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <div className="hud-strip flex flex-wrap items-baseline gap-x-4 gap-y-1 p-3">
         <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Today</h1>
-        <p className="text-sm text-text-muted">{dateLabel}</p>
+        <p className="text-sm text-text">{dateLabel}</p>
       </div>
       <div className="@container">
         <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @xl:[grid-template-areas:'core_core'_'eff_goals'_'tasks_tasks'_'radar_radar'_'lab_growth'] @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] @5xl:[grid-template-areas:'eff_core_goals'_'tasks_tasks_radar'_'lab_growth_radar']">

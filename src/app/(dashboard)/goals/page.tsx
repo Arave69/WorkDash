@@ -15,6 +15,7 @@ export default async function GoalsPage({ searchParams }: PageProps<"/goals">) {
 
   return (
     <div className="space-y-4">
+      <div className="hud-strip space-y-3 p-3">
       <div className="flex items-center justify-between gap-2">
         <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Goals</h1>
         <GoalForm defaultHorizon={horizon} />
@@ -31,7 +32,8 @@ export default async function GoalsPage({ searchParams }: PageProps<"/goals">) {
           </Link>
         ))}
       </nav>
-      {!goals.length && <p className="py-6 text-center text-sm text-text-muted">No {horizon}-term goals yet.</p>}
+      </div>
+      {!goals.length && <p className="hud-strip py-6 text-center text-sm text-text-muted">No {horizon}-term goals yet.</p>}
       <div className="grid gap-4 xl:grid-cols-2">
         {goals.map((g) => (
           <GoalCard key={g.id} goal={g} tasks={listTasks(db, { goalId: g.id })} today={today} />
