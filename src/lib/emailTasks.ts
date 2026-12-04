@@ -30,6 +30,14 @@ function parseDue(v: string): { dueDate: string | null; dueIgnored: boolean } {
   return { dueDate: null, dueIgnored: true };
 }
 
+function parsePriority(v: string): 1 | 2 | 3 {
+  const t = v.trim();
+  const d = /^([123])\b/.exec(t);
+  if (d) return Number(d[1]) as 1 | 2 | 3;
+  const w = /^[a-z]+/i.exec(t)?.[0].toLowerCase();
+  return w === "high" ? 1 : w === "low" ? 3 : 2; // normal/medium/med/unknown -> 2
+}
+
 export function parseGeminiTasks(text: string): { tasks: ParsedEmailTask[]; skipped: { line: string; reason: string }[] } {
   const tasks: ParsedEmailTask[] = [];
   const skipped: { line: string; reason: string }[] = [];
@@ -39,15 +47,17 @@ export function parseGeminiTasks(text: string): { tasks: ParsedEmailTask[]; skip
     const clean = line.replace(/^(?:[-*•]|\d+[.)])\s+/, "").replace(/[*`]/g, "");
     if (clean.trim().replace(/\.$/, "").toLowerCase() === "no task") continue;
     const fields: Record<string, string> = {};
-    let cur: string | null = null; // null = before first field or inside an unknown key
+    let cur: string | null = null; // null = before the first known field
     let first: string | null = null;
     for (const seg of clean.split("|")) {
       const m = /^\s*([A-Za-z]+)\s*:(.*)$/.exec(seg);
       const key = m && KEYS.includes(m[1].toUpperCase()) ? m[1].toUpperCase() : null;
-      if (m) {
-        first ??= key ?? "";
+      if (key) {
+        first ??= key;
         cur = key;
-        if (key) fields[key] = m[2].trim();
+        fields[key] = m![2].trim();
+      } else if (!cur && m) {
+        first ??= ""; // unknown key with no open field: ignored
       } else if (seg.trim()) {
         first ??= "";
         if (cur) fields[cur] += " | " + seg.trim();
@@ -61,7 +71,7 @@ export function parseGeminiTasks(text: string): { tasks: ParsedEmailTask[]; skip
     tasks.push({
       title,
       ...parseDue(fields.DUE ?? ""),
-      priority: (["1", "2", "3"].includes(fields.PRIORITY) ? Number(fields.PRIORITY) : 2) as 1 | 2 | 3,
+      priority: parsePriority(fields.PRIORITY ?? ""),
       from: (fields.FROM ?? "").slice(0, FIELD_MAX),
       subject: (fields.SUBJECT ?? "").slice(0, FIELD_MAX),
       attachments: att.toLowerCase() === "none" ? "" : att.slice(0, FIELD_MAX),

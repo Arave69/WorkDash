@@ -11,7 +11,7 @@ const TRUNCATED = "…(truncated)";
 
 /** Compact, id-tagged summary of the owner's current work. Advice mode only. */
 export function buildContext(db: Db, today: string): string {
-  const tasks = listTasksForDay(db, today).map((t) => {
+  const tasks = listTasksForDay(db, today).filter((t) => t.source !== "email").map((t) => {
     const time = t.estimateMin ? ` est ${fmtMin(t.estimateMin)}` : "";
     return `[${t.id}] ${t.title} (${t.status}, P${t.priority}${time}${t.goalId ? `, goal ${t.goalId}` : ""})`;
   });
