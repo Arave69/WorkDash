@@ -268,7 +268,7 @@ Backup: `scripts/backup.ps1` copies `data/command-center.db` with a date stamp t
 
 **Lab (Phase 3)** — choose scenario type + cloud + difficulty → Claude returns JSON (title, brief, setup SQL/Python, task, hints, rubric). SQL labs seed DuckDB-Wasm in the browser; Python labs load Pyodide with pandas; architecture/cost labs are text answers. Owner runs code locally in-browser, submits solution + last result sample → Claude reviews against rubric with senior-engineer feedback and may return `resume_bullet.create` / `plan_item.update` Approval Cards.
 
-**Google (Phase 4)** — Owner decisions so far: v1 is **sync-only**; what Claude does with the synced items is decided when Phase 4 starts, and any such use must run in advice mode (no tools). Which account (personal Gmail or work Workspace) is undecided; the owner checks with IT before Phase 4 starts, since a Workspace admin may block the app. OAuth client type "Web application", redirect `http://localhost:3000/api/google/callback`, test user = owner's address only, scopes `gmail.readonly` and `drive.readonly` only. Settings page: pick allowed Drive folders, Gmail labels and senders. "Sync now" pulls only allowlisted items (metadata + capped text excerpt). No background sync in v1. Disconnect & Purge as in §7.
+**Google (Phase 4, dropped 2026-12-04; see §11)** — Owner decisions at the time: v1 is **sync-only**; what Claude does with the synced items is decided when Phase 4 starts, and any such use must run in advice mode (no tools). Which account (personal Gmail or work Workspace) is undecided; the owner checks with IT before Phase 4 starts, since a Workspace admin may block the app. OAuth client type "Web application", redirect `http://localhost:3000/api/google/callback`, test user = owner's address only, scopes `gmail.readonly` and `drive.readonly` only. Settings page: pick allowed Drive folders, Gmail labels and senders. "Sync now" pulls only allowlisted items (metadata + capped text excerpt). No background sync in v1. Disconnect & Purge as in §7.
 
 ## 11. Phases and done-criteria
 
@@ -284,8 +284,9 @@ The import code shipped in Phase 2 (`/api/resume/import`, `ImportResume`, `RESUM
 **Phase 3 — Radar + Lab**
 Done when: Refresh Briefing produces cited items that can become tasks; a generated SQL lab runs in DuckDB-Wasm offline; a submitted lab returns feedback and an Approval Card.
 
-**Phase 4 — Google read-only**
-Done when: only the two read-only scopes are requested; sync pulls only allowlisted items; Claude calls with Google content run with no tools; Purge leaves no Google rows and revokes the token.
+**Phase 4 — Google read-only (dropped by the owner, 2026-12-04)**
+Not built. The owner's IT does not allow any app to connect to the work Gmail, and allows work email to go only to the company's Gemini. The owner chose not to sync a personal account instead. Work email reaches Command Center only through the paste-only "From email" flow (`2026-12-04-email-to-task-design.md`), and tasks with source `email` are never sent to Claude. Every other mention of Phase 4 in this spec (the `googleapis` dependency, the Google tables, routes and folders, `TOKEN_KEY`/`GOOGLE_*` env vars, OAuth notes) describes something that was never built.
+Original done-criteria, kept for reference: only the two read-only scopes are requested; sync pulls only allowlisted items; Claude calls with Google content run with no tools; Purge leaves no Google rows and revokes the token.
 
 ## 12. Left to the builder
 
