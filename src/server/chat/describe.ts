@@ -94,5 +94,12 @@ export function describeSuggestion(s: Suggestion, lookup: Lookup): { title: stri
         ],
       };
     }
+    case "radar_item.save": {
+      const p = s.payload;
+      return {
+        title: `Save to radar: ${p.title}`,
+        lines: [p.url, p.summary ?? "", `Also adds task "Learn: ${p.title}"`].filter(Boolean),
+      };
+    }
   }
 }

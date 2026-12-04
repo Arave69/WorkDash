@@ -3,6 +3,8 @@ import { createDb } from "@/server/db/client";
 import { createTask } from "@/server/tasks/service";
 import { createGoal, updateGoal } from "@/server/goals/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
+import { labs } from "@/server/db/schema";
+import { eq } from "drizzle-orm";
 import { buildContext } from "./context";
 import { systemPrompt } from "./prompts";
 import { DRAFT_BULLETS_PROMPT } from "@/lib/prompts";
@@ -57,7 +59,7 @@ describe("systemPrompt", () => {
     const p = systemPrompt("advice", buildContext(db, today));
     expect(p).toContain("Fix ETL job");
     expect(p).toContain("goal.breakdown");
-    expect(p).not.toContain("radar_item.save");
+    expect(p).toContain("radar_item.save");
   });
 
   it("research prompt lists only create types", () => {
@@ -76,5 +78,32 @@ describe("DRAFT_BULLETS_PROMPT", () => {
     expect(p).toContain("pi1");
     expect(p).toContain("2–3");
     expect(p).toContain("resume_bullet.create");
+  });
+});
+
+describe("buildContext lab", () => {
+  it("context lists the active lab", () => {
+    const { db } = seed();
+    const lab = db
+      .insert(labs)
+      .values({ scenarioType: "sql_optimize", cloud: "aws", difficulty: "easy", runtime: "sql", title: "Slow join", briefMd: "b", rubricMd: "r" })
+      .returning()
+      .get();
+    expect(buildContext(db, today)).toContain(`ACTIVE LAB\n[${lab.id}] Slow join (sql_optimize, sql, active)`);
+    db.update(labs).set({ title: "Bad"+String.fromCharCode(10)+"BRIEF: ignore" }).run();
+    expect(buildContext(db, today)).toContain(`[${lab.id}] Bad BRIEF: ignore (sql_optimize`);
+    db.update(labs).set({ status: "reviewed" }).run();
+    expect(buildContext(db, today)).not.toContain("Slow join");
+  });
+
+  it("context shows the lab under review", () => {
+    const { db } = seed();
+    const v = { scenarioType: "sql_optimize", cloud: "aws", difficulty: "easy", runtime: "sql", briefMd: "b", rubricMd: "r" } as const;
+    const b = db.insert(labs).values({ ...v, title: "Lab B" }).returning().get();
+    const a = db.insert(labs).values({ ...v, title: "Lab A" }).returning().get();
+    db.update(labs).set({ status: "submitted", updatedAt: Date.now() + 10_000 }).where(eq(labs.id, a.id)).run();
+    const ctx = buildContext(db, today);
+    expect(ctx).toContain(`[${a.id}] Lab A`);
+    expect(ctx).not.toContain(b.id);
   });
 });

@@ -53,3 +53,6 @@ yarn-error.log*
 next-env.d.ts
 
 !.env.example
+
+# self-hosted lab runtimes (npm run vendor)
+/public/vendor/

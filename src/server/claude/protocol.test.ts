@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractSuggestions } from "./protocol";
+import { extractJsonBlock, extractSuggestions } from "./protocol";
 
 const block = (items: unknown) => "```suggestions\n" + (typeof items === "string" ? items : JSON.stringify(items)) + "\n```";
 
@@ -80,5 +80,72 @@ describe("extractSuggestions", () => {
   it("task.update needs at least one change", () => {
     const r = extractSuggestions(block([{ type: "task.update", payload: { id: "t1" } }]), "advice");
     expect(r.invalid).toBe(1);
+  });
+});
+
+describe("extractJsonBlock", () => {
+  it("extractJsonBlock finds a tagged block and leaves the rest as prose", () => {
+    const r = extractJsonBlock('Intro.\n```suggestions\n[1]\n```\n```lab\n{"a":1}\n```\nOutro.', "lab");
+    expect(r).toEqual({ prose: "Intro.\n```suggestions\n[1]\n```\n\nOutro.", json: { a: 1 }, found: true });
+  });
+
+  it("extractJsonBlock reports bad JSON", () => {
+    const r = extractJsonBlock("Text.\n```lab\n{oops\n```", "lab");
+    expect(r.found).toBe(true);
+    expect(r.json).toBeUndefined();
+    expect(r.error).toBeTruthy();
+    expect(r.prose).toBe("Text.");
+  });
+
+  const fenced = '```lab\n{"brief_md":"Run:\\n```sql\\nSELECT 1\\n```\\nDone","n":1}\n```';
+
+  it("extractJsonBlock handles code fences inside JSON strings", () => {
+    const r = extractJsonBlock(fenced, "lab");
+    expect(r.found).toBe(true);
+    expect(r.error).toBeUndefined();
+    expect((r.json as { brief_md: string }).brief_md).toContain("```sql");
+  });
+
+  it("extractJsonBlock prose excludes the whole block", () => {
+    const r = extractJsonBlock(`Before.\n${fenced}\nAfter.`, "lab");
+    expect(r.prose).toContain("Before.");
+    expect(r.prose).toContain("After.");
+    expect(r.prose).not.toContain("brief_md");
+    expect(r.prose).not.toContain("```lab");
+  });
+
+  it("extractJsonBlock reports an error when no closing fence yields valid JSON", () => {
+    const r = extractJsonBlock("```lab\n{oops\n```sql\nx\n```", "lab");
+    expect(r.found).toBe(true);
+    expect(r.json).toBeUndefined();
+    expect(r.error).toBeTruthy();
+  });
+
+  it("no block is not found", () => {
+    expect(extractJsonBlock(" Just text. ", "lab")).toEqual({ prose: "Just text.", json: undefined, found: false });
+  });
+});
+
+describe("radar_item.save", () => {
+  const save = (payload: unknown) => block([{ type: "radar_item.save", payload }]);
+
+  it("research mode accepts radar_item.save", () => {
+    const r = extractSuggestions(save({ title: "Claude 5", url: "https://anthropic.com/news" }), "research");
+    expect(r.invalid).toBe(0);
+    expect(r.items).toEqual([{ type: "radar_item.save", payload: { title: "Claude 5", url: "https://anthropic.com/news", category: "other" } }]);
+  });
+
+  it("radar_item.save rejects a javascript: url", () => {
+    expect(extractSuggestions(save({ title: "X", url: "javascript:alert(1)" }), "research").invalid).toBe(1);
+  });
+
+  it("radar_item.save rejects an unknown category and an over-long summary", () => {
+    expect(extractSuggestions(save({ title: "X", url: "https://x.com", category: "gossip" }), "research").invalid).toBe(1);
+    expect(extractSuggestions(save({ title: "X", url: "https://x.com", summary: "s".repeat(1001) }), "research").invalid).toBe(1);
+  });
+
+  it("resume_bullet.create takes a labId", () => {
+    const r = extractSuggestions(block([{ type: "resume_bullet.create", payload: { text: "Tuned a query", labId: "l1" } }]), "advice");
+    expect(r.items[0]).toMatchObject({ payload: { labId: "l1" } });
   });
 });

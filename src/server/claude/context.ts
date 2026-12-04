@@ -2,6 +2,8 @@ import type { Db } from "@/server/db/client";
 import { listTasksForDay } from "@/server/tasks/service";
 import { listGoals } from "@/server/goals/service";
 import { listPlanItems } from "@/server/growth/service";
+import { labs } from "@/server/db/schema";
+import { desc, inArray } from "drizzle-orm";
 import { fmtMin } from "@/lib/format";
 
 const MAX_CHARS = 8000; // ~2,000 tokens (spec §6.4)
@@ -20,12 +22,15 @@ export function buildContext(db: Db, today: string): string {
     .filter((p) => p.status === "in_progress")
     .map((p) => `[${p.id}] ${p.kind}: ${p.title}${p.targetDate ? ` (target ${p.targetDate})` : ""}`);
 
+  const lab = db.select().from(labs).where(inArray(labs.status, ["active", "submitted"])).orderBy(desc(labs.updatedAt), desc(labs.id)).get();
+
   const section = (name: string, lines: string[]) => `${name}\n${lines.length ? lines.join("\n") : "(none)"}`;
   const text = [
     `Today is ${today} (Asia/Kuala_Lumpur).`,
     section("TODAY'S TASKS", tasks),
     section("ACTIVE GOALS", goals),
     section("IN-PROGRESS PLAN ITEMS", items),
+    section("ACTIVE LAB", lab ? [`[${lab.id}] ${lab.title.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").slice(0, 120)} (${lab.scenarioType}, ${lab.runtime}, ${lab.status})`] : []),
   ].join("\n\n");
 
   if (text.length <= MAX_CHARS) return text;

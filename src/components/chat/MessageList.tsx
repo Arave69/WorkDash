@@ -1,29 +1,10 @@
 "use client";
 
-import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import type { MessageView } from "@/server/chat/views";
 import { cn } from "@/lib/utils";
+import { Prose } from "@/components/Prose";
 import { ApprovalCard } from "./ApprovalCard";
-
-const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
-
-/** Render prose with markdown links (http/https only) as clickable citations. */
-function Prose({ text }: { text: string }) {
-  const parts: React.ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(LINK)) {
-    parts.push(text.slice(last, m.index));
-    parts.push(
-      <a key={m.index} href={m[2]} target="_blank" rel="noopener noreferrer" className="text-brand underline underline-offset-2">
-        {m[1]}
-      </a>,
-    );
-    last = m.index + m[0].length;
-  }
-  parts.push(text.slice(last));
-  return <p className="whitespace-pre-wrap break-words">{parts.map((p, i) => <Fragment key={i}>{p}</Fragment>)}</p>;
-}
 
 export function MessageList({
   messages,
@@ -50,7 +31,7 @@ export function MessageList({
                 Research
               </Badge>
             )}
-            <Prose text={m.content} />
+            <Prose text={m.content} clickable={m.mode === "research"} />
           </div>
           {m.cards.map((c) => (
             <ApprovalCard key={c.id} card={c} onResolved={onResolved} />

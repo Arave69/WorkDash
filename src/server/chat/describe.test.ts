@@ -38,4 +38,14 @@ describe("describeSuggestion", () => {
     expect(d.lines).toContain("2021-03 – present");
     expect(d.lines).toContain("• Built OEE dashboards");
   });
+
+  it("radar_item.save card names the item and the task it adds", () => {
+    const d = describeSuggestion(
+      { type: "radar_item.save", payload: { title: "MCP spec update", url: "https://x.com/mcp", category: "mcp" } },
+      lookup,
+    );
+    expect(d.title).toBe("Save to radar: MCP spec update");
+    expect(d.lines).toContain("https://x.com/mcp");
+    expect(d.lines).toContain('Also adds task "Learn: MCP spec update"');
+  });
 });

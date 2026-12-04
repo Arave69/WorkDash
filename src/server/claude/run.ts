@@ -64,6 +64,7 @@ export function runClaude(opts: {
   prompt: string;
   resumeId?: string | null;
   signal?: AbortSignal;
+  timeoutMs?: number; // overrides CLAUDE_TIMEOUT_MS
   onEvent: (e: StreamEvent) => void;
   spawnImpl?: typeof spawn; // test seam
 }): Promise<Done> {
@@ -97,7 +98,7 @@ export function runClaude(opts: {
       fail(why);
     };
     const onAbort = () => stop(CANCELLED);
-    const timer = setTimeout(() => stop("Timed out"), timeoutMs());
+    const timer = setTimeout(() => stop("Timed out"), opts.timeoutMs ?? timeoutMs());
 
     try {
       const cwd = path.join(process.cwd(), "data", "claude-cwd");

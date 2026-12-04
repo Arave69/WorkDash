@@ -1,15 +1,17 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
-import { experiences, goals, planItems, suggestions, tasks, type SuggestionRow } from "@/server/db/schema";
+import { experiences, goals, labs, planItems, radarItems, suggestions, tasks, type SuggestionRow } from "@/server/db/schema";
 import { suggestionSchema, type Suggestion } from "@/server/claude/protocol";
 import { createTask, setTaskStatus, updateTask } from "@/server/tasks/service";
 import { createGoal } from "@/server/goals/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
 import { createBullet, createExperience } from "@/server/resume/service";
+import { normalizeUrl } from "@/server/radar/url";
+import { radarTaskInput } from "@/server/radar/task";
 
 type Tx = Db; // transaction handle shares the Db query API
 
-const TABLES = { goal: goals, task: tasks, "plan item": planItems, experience: experiences } as const;
+const TABLES = { goal: goals, task: tasks, "plan item": planItems, experience: experiences, lab: labs } as const;
 
 function need(db: Tx, what: keyof typeof TABLES, id: string | null | undefined): void {
   if (id == null) return;
@@ -55,12 +57,22 @@ function apply(db: Tx, s: Suggestion, nowMs: number): void {
     case "resume_bullet.create":
       need(db, "experience", s.payload.experienceId);
       need(db, "plan item", s.payload.planItemId);
+      need(db, "lab", s.payload.labId);
       createBullet(db, s.payload);
       return;
     case "experience.create": {
       const { bullets = [], ...input } = s.payload;
       const e = createExperience(db, input);
       for (const text of bullets) createBullet(db, { text, experienceId: e.id });
+      return;
+    }
+    case "radar_item.save": {
+      const { title, summary, category } = s.payload;
+      const url = normalizeUrl(s.payload.url);
+      const known = db.select({ id: radarItems.id }).from(radarItems).where(eq(radarItems.url, url)).get();
+      if (known) db.update(radarItems).set({ status: "saved" }).where(eq(radarItems.id, known.id)).run();
+      else db.insert(radarItems).values({ title, url, summary: summary || null, category, status: "saved" }).run();
+      createTask(db, radarTaskInput({ title, url, summary }));
       return;
     }
   }
