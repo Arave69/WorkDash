@@ -13,15 +13,17 @@ export default async function LabDetailPage({ params }: PageProps<"/lab/[id]">) 
 
   return (
     <div className="space-y-4">
-      <Link href="/lab" className="text-sm text-text-muted hover:underline">
-        ← All labs
-      </Link>
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">{lab.title}</h1>
-        <Badge variant="secondary">{lab.status}</Badge>
-        <span className="text-xs text-text-muted">
-          {lab.runtime} · {lab.cloud} · {lab.difficulty}
-        </span>
+      <div className="hud-strip space-y-2 p-3">
+        <Link href="/lab" className="text-sm text-text-muted hover:underline">
+          ← All labs
+        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="font-hud text-xl uppercase tracking-[0.14em]">{lab.title}</h1>
+          <Badge variant="secondary">{lab.status}</Badge>
+          <span className="text-xs text-text-muted">
+            {lab.runtime} · {lab.cloud} · {lab.difficulty}
+          </span>
+        </div>
       </div>
       <section aria-label="Brief" className="hud-panel p-4 text-sm">
         <Prose text={lab.briefMd} clickable />

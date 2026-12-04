@@ -15,7 +15,7 @@ export function TaskList({
   showSchedule?: boolean;
   empty?: string;
 }) {
-  if (!tasks.length) return <p className="py-6 text-center text-sm text-text-muted">{empty}</p>;
+  if (!tasks.length) return <p className="hud-strip py-6 text-center text-sm text-text-muted">{empty}</p>;
   return (
     <ul className="space-y-2">
       {tasks.map((t) => (

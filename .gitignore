@@ -56,3 +56,7 @@ next-env.d.ts
 
 # self-hosted lab runtimes (npm run vendor)
 /public/vendor/
+
+# local-only art (never commit)
+/public/local/
+/docs/design/citadel.jpg

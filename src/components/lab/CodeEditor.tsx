@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { EditorView, basicSetup } from "codemirror";
-import { keymap } from "@codemirror/view";
+import { keymap, tooltips } from "@codemirror/view";
 import { Prec } from "@codemirror/state";
 import { sql } from "@codemirror/lang-sql";
 import { python } from "@codemirror/lang-python";
@@ -31,6 +31,8 @@ export function CodeEditor({
       doc: initial,
       extensions: [
         basicSetup,
+        // The workspace strip's backdrop-filter traps in-editor tooltips under later panels; mount them on body.
+        tooltips({ parent: document.body }),
         // Beats basicSetup's Mod-Enter (insert blank line).
         Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (cbs.current.onRun(), true) }])),
         lang === "sql" ? sql() : python(),

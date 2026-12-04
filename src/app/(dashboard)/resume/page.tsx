@@ -18,7 +18,7 @@ export default function ResumePage() {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="hud-strip flex flex-wrap items-center gap-2 p-3">
         <h1 className="flex-1 font-hud text-xl uppercase tracking-[0.14em]">Resume</h1>
         <ImportResume />
         <CopyResume text={resumeAsText(db)} />
@@ -27,7 +27,7 @@ export default function ResumePage() {
       <ProfileForm profile={getProfile(db)} />
 
       <section aria-labelledby="exp" className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="hud-strip flex items-center justify-between p-3">
           <h2 id="exp" className="hud-title">
             Experience
           </h2>
@@ -38,7 +38,7 @@ export default function ResumePage() {
         ))}
       </section>
 
-      <section aria-labelledby="drafts" className="space-y-3">
+      <section aria-labelledby="drafts" className="hud-strip space-y-3 p-4">
         <h2 id="drafts" className="hud-title">
           Unassigned drafts
         </h2>
@@ -49,7 +49,7 @@ export default function ResumePage() {
 
       <EducationSection items={listEducation(db)} />
 
-      <section aria-labelledby="from-growth" className="space-y-2">
+      <section aria-labelledby="from-growth" className="hud-strip space-y-2 p-4">
         <h2 id="from-growth" className="hud-title">
           From Growth (done items)
         </h2>

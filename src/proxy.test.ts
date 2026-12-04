@@ -26,4 +26,27 @@ describe("proxy", () => {
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "Unauthorized" });
   });
+
+  it("serves the background image without a session so the login page can show it", async () => {
+    const res = await proxy(new NextRequest("http://localhost:3000/local/citadel.jpg", base));
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("still redirects other /local/ files without a session", async () => {
+    const res = await proxy(new NextRequest("http://localhost:3000/local/other.jpg", base));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/login");
+  });
+
+  it("only exempts GET/HEAD for the background image", async () => {
+    const res = await proxy(new NextRequest("http://localhost:3000/local/citadel.jpg", { ...base, method: "POST" }));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/login");
+  });
+
+  it("still blocks the background image for a foreign Host", async () => {
+    const res = await proxy(new NextRequest("http://localhost:3000/local/citadel.jpg", { headers: { host: "evil.com" } }));
+    expect(res.status).toBe(403);
+  });
 });

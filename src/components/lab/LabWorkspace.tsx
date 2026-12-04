@@ -113,7 +113,7 @@ export function LabWorkspace({ labId, runtime, setupCode, solution }: { labId: s
   }
 
   return (
-    <section aria-label="Workspace" className="space-y-3">
+    <section aria-label="Workspace" className="hud-strip space-y-3 p-4">
       <CodeEditor lang={runtime} initial={solution ?? STARTER[runtime]} onChange={setCode} onRun={run} />
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={run} disabled={busy}>
