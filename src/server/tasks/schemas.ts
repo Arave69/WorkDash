@@ -16,3 +16,15 @@ export const taskPatchInput = z
     planItemId: idInput.nullable(),
   })
   .partial();
+
+export const emailTasksInput = z
+  .array(
+    z.object({
+      title: z.string().trim().min(1).max(300),
+      dueDate: dateInput,
+      priority: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+      notes: z.string().max(1000).nullable(),
+    }),
+  )
+  .min(1)
+  .max(20);

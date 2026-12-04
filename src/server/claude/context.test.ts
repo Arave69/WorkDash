@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDb } from "@/server/db/client";
-import { createTask } from "@/server/tasks/service";
+import { createEmailTasks, createTask } from "@/server/tasks/service";
 import { createGoal, updateGoal } from "@/server/goals/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
 import { labs } from "@/server/db/schema";
@@ -34,6 +34,15 @@ describe("buildContext", () => {
   it("leaves out done goals", () => {
     const { db } = seed();
     expect(buildContext(db, today)).not.toContain("Old finished goal");
+  });
+
+  it("never includes email tasks", () => {
+    const { db, task } = seed();
+    createEmailTasks(db, [{ title: "Secret email task", dueDate: null, priority: 1, notes: "From: X" }], today);
+    const ctx = buildContext(db, today);
+    expect(ctx).toContain(task.title);
+    expect(ctx).not.toContain("Secret email task");
+    expect(ctx).not.toContain("From: X");
   });
 
   it("is capped at 8000 chars", () => {

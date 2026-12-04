@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/server/db/client";
 import { tasks } from "@/server/db/schema";
 import { parseQuickAdd } from "./quickAdd";
+import { emailTasksInput } from "./schemas";
 import {
   completionHistory,
+  createEmailTasks,
   createTask,
   dailyStats,
   deleteTask,
@@ -106,4 +108,24 @@ describe("task service", () => {
     expect(h[4]).toEqual({ date: "2026-11-30", done: 0, total: 1 });
     expect(h[6]).toEqual({ date: "2026-12-02", done: 1, total: 1 });
   });
+});
+
+describe("createEmailTasks", () => {
+  let db: Db;
+  beforeEach(() => {
+    db = createDb(":memory:");
+  });
+  it("creates email tasks scheduled for today", () => {
+    const made = createEmailTasks(db, [{ title: "Send SLA report", dueDate: "2026-12-10", priority: 1, notes: "From: Aisha" }], "2026-12-04");
+    expect(made[0]).toMatchObject({ title: "Send SLA report", dueDate: "2026-12-10", priority: 1, notes: "From: Aisha", source: "email", scheduledFor: "2026-12-04", status: "todo" });
+    expect(db.select().from(tasks).all()).toHaveLength(1);
+  });
+});
+describe("emailTasksInput", () => {
+  const ok = { title: "A", dueDate: null, priority: 2, notes: null };
+  it("accepts 20", () => expect(emailTasksInput.safeParse(Array(20).fill(ok)).success).toBe(true));
+  it("rejects 21", () => expect(emailTasksInput.safeParse(Array(21).fill(ok)).success).toBe(false));
+  it("rejects a 301-char title", () => expect(emailTasksInput.safeParse([{ ...ok, title: "x".repeat(301) }]).success).toBe(false));
+  it("rejects an empty list", () => expect(emailTasksInput.safeParse([]).success).toBe(false));
+  it("rejects a bad date", () => expect(emailTasksInput.safeParse([{ ...ok, dueDate: "Friday" }]).success).toBe(false));
 });

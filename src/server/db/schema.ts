@@ -48,7 +48,7 @@ export const tasks = sqliteTable(
     timerStartedAt: integer("timer_started_at"),
     goalId: text("goal_id").references(() => goals.id, { onDelete: "set null" }),
     planItemId: text("plan_item_id").references(() => planItems.id, { onDelete: "set null" }),
-    source: text("source", { enum: ["manual", "ai", "radar", "lab"] }).notNull().default("manual"),
+    source: text("source", { enum: ["manual", "ai", "radar", "lab", "email"] }).notNull().default("manual"),
     completedAt: integer("completed_at"),
     ...timestamps,
   },
