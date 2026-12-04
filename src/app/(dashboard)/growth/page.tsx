@@ -19,22 +19,22 @@ export default async function GrowthPage({ searchParams }: PageProps<"/growth">)
   return (
     <div className="space-y-4">
       <div className="hud-strip space-y-3 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Growth</h1>
-        <PlanItemForm kind={kind} goals={goals} />
-      </div>
-      <nav aria-label="Kind" className="flex gap-1 overflow-x-auto">
-        {PLAN_KINDS.map((k) => (
-          <Link
-            key={k}
-            href={`/growth?kind=${k}`}
-            aria-current={kind === k ? "page" : undefined}
-            className={cn("rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-text-muted hover:bg-surface-2", kind === k && "bg-surface-2 text-brand")}
-          >
-            {KIND_LABEL[k]}s
-          </Link>
-        ))}
-      </nav>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Growth</h1>
+          <PlanItemForm kind={kind} goals={goals} />
+        </div>
+        <nav aria-label="Kind" className="flex gap-1 overflow-x-auto">
+          {PLAN_KINDS.map((k) => (
+            <Link
+              key={k}
+              href={`/growth?kind=${k}`}
+              aria-current={kind === k ? "page" : undefined}
+              className={cn("rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-text-muted hover:bg-surface-2", kind === k && "bg-surface-2 text-brand")}
+            >
+              {KIND_LABEL[k]}s
+            </Link>
+          ))}
+        </nav>
       </div>
       {!items.length && <p className="hud-strip py-6 text-center text-sm text-text-muted">No {KIND_LABEL[kind].toLowerCase()}s yet.</p>}
       <div className="grid gap-4 xl:grid-cols-2">
