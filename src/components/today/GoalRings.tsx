@@ -17,6 +17,7 @@ export function GoalRings({ goals, today, index, className }: { goals: GoalWithP
       }
     >
       {!goals.length && <p className="text-sm text-text-muted">No active goals yet.</p>}
+      {goals.length > 0 && (
       <ul className="space-y-3">
         {goals.map((g) => (
           <li key={g.id} className="flex items-center gap-3">
@@ -31,6 +32,7 @@ export function GoalRings({ goals, today, index, className }: { goals: GoalWithP
           </li>
         ))}
       </ul>
+      )}
     </HudPanel>
   );
 }
