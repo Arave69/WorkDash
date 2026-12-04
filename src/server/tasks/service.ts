@@ -2,6 +2,8 @@ import { and, asc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
 import { tasks, type Task } from "@/server/db/schema";
 import { addDays } from "@/lib/dates";
+import type { z } from "zod";
+import type { emailTasksInput } from "./schemas";
 
 export type TaskStatus = Task["status"];
 
@@ -14,7 +16,7 @@ export type NewTaskInput = {
   planItemId?: string | null;
   notes?: string;
   dueDate?: string | null;
-  source?: "manual" | "ai" | "radar";
+  source?: Task["source"];
 };
 
 export type TaskPatch = Partial<
@@ -44,6 +46,14 @@ export function createTask(db: Db, input: NewTaskInput): Task {
     .values({ priority: 2, source: "manual", ...input })
     .returning()
     .get();
+}
+
+export function createEmailTasks(db: Db, items: z.output<typeof emailTasksInput>, today: string): Task[] {
+  return db.transaction((tx) =>
+    items.map((i) =>
+      tx.insert(tasks).values({ ...i, source: "email", scheduledFor: today }).returning().get(),
+    ),
+  );
 }
 
 export function updateTask(db: Db, id: string, patch: TaskPatch): Task {

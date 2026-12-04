@@ -7,7 +7,7 @@ import { requireSession } from "@/server/auth/require";
 import { todayKL } from "@/lib/dates";
 import { parseQuickAdd } from "./quickAdd";
 import * as svc from "./service";
-import { idInput as id, taskPatchInput } from "./schemas";
+import { emailTasksInput, idInput as id, taskPatchInput } from "./schemas";
 
 function refresh() {
   revalidatePath("/");
@@ -29,6 +29,15 @@ export async function quickAddAction(text: string, scheduleToday: boolean, goalI
     scheduledFor: scheduleToday ? todayKL() : null,
     goalId: goalId ? id.parse(goalId) : null,
   });
+  refresh();
+  return null;
+}
+
+export async function createEmailTasksAction(items: unknown): Promise<string | null> {
+  await requireSession();
+  const parsed = emailTasksInput.safeParse(items);
+  if (!parsed.success) return "Those tasks couldn't be added. Paste Gemini's reply again.";
+  svc.createEmailTasks(getDb(), parsed.data, todayKL());
   refresh();
   return null;
 }
