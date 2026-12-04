@@ -35,8 +35,9 @@ export function parseGeminiTasks(text: string): { tasks: ParsedEmailTask[]; skip
   const skipped: { line: string; reason: string }[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line || line.startsWith("```") || line.toLowerCase() === "no task") continue;
+    if (!line || line.startsWith("```")) continue;
     const clean = line.replace(/^(?:[-*•]|\d+[.)])\s+/, "").replace(/[*`]/g, "");
+    if (clean.trim().replace(/\.$/, "").toLowerCase() === "no task") continue;
     const fields: Record<string, string> = {};
     let cur: string | null = null; // null = before first field or inside an unknown key
     let first: string | null = null;
@@ -47,7 +48,7 @@ export function parseGeminiTasks(text: string): { tasks: ParsedEmailTask[]; skip
         first ??= key ?? "";
         cur = key;
         if (key) fields[key] = m[2].trim();
-      } else {
+      } else if (seg.trim()) {
         first ??= "";
         if (cur) fields[cur] += " | " + seg.trim();
       }

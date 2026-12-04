@@ -15,6 +15,12 @@ describe("parseGeminiTasks", () => {
     expect(parseGeminiTasks("task: A | from: Bob | Priority: 3").tasks[0]).toMatchObject({ title: "A", from: "Bob", priority: 3 }));
   it("keeps a pipe inside a value", () =>
     expect(parseGeminiTasks("TASK: A | SUBJECT: Q4 | urgent | DUE: none").tasks[0].subject).toBe("Q4 | urgent"));
+  it("ignores empty pipe segments", () => {
+    expect(parseGeminiTasks("TASK: A |").tasks[0].title).toBe("A");
+    expect(parseGeminiTasks("TASK: A | | DUE: none").tasks[0]).toMatchObject({ title: "A", dueDate: null, dueIgnored: false });
+  });
+  it("drops marked-up NO TASK silently", () =>
+    expect(parseGeminiTasks("**NO TASK**\nNO TASK.\n`NO TASK`")).toEqual({ tasks: [], skipped: [] }));
   it("handles CRLF", () => expect(parseGeminiTasks("TASK: A\r\nTASK: B\r\n").tasks).toHaveLength(2));
   it("drops NO TASK and blanks silently, reports other lines", () => {
     const r = parseGeminiTasks("NO TASK\n\nHere are your tasks:\nTASK:  | DUE: none");
