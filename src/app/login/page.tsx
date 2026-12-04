@@ -7,8 +7,8 @@ export default function LoginPage() {
   const [error, action, pending] = useActionState(loginAction, null);
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
-      <form action={action} className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-surface p-6">
-        <h1 className="text-lg font-semibold">Command Center</h1>
+      <form action={action} className="w-full max-w-sm space-y-4 hud-panel p-6">
+        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Command Center</h1>
         <label className="block space-y-1 text-sm">
           <span className="text-text-muted">Passcode</span>
           <input

@@ -20,8 +20,8 @@ export function FeedManager({ feeds }: { feeds: RssFeed[] }) {
     });
 
   return (
-    <section aria-label="RSS feeds" className="space-y-2 rounded-lg border border-border bg-surface p-4">
-      <h2 className="font-medium">RSS feeds</h2>
+    <section aria-label="RSS feeds" className="space-y-2 hud-panel p-4">
+      <h2 className="hud-title">RSS feeds</h2>
       {feeds.map((f) => (
         <div key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
           <span className="min-w-0 flex-1 break-all">

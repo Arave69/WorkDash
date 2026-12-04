@@ -3,6 +3,7 @@ import { createDb, type Db } from "@/server/db/client";
 import { resumeBullets } from "@/server/db/schema";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
 import {
+  countBullets,
   createBullet,
   createEducation,
   createExperience,
@@ -102,5 +103,13 @@ SQL, Python`,
     upsertProfile(db, { fullName: "A" });
     upsertProfile(db, { fullName: "B", headline: "H" });
     expect(resumeAsText(db).startsWith("B\nH")).toBe(true);
+  });
+
+  it("countBullets counts assigned and unassigned bullets", () => {
+    expect(countBullets(db)).toBe(0);
+    const e = createExperience(db, { company: "Acme", role: "Engineer", startDate: "2024-01-01" });
+    createBullet(db, { text: "A", experienceId: e.id });
+    createBullet(db, { text: "B", experienceId: null });
+    expect(countBullets(db)).toBe(2);
   });
 });

@@ -21,7 +21,7 @@ export function PlanItemCard({ item, goals, today }: { item: PlanItem; goals: Op
   const done = item.status === "done";
 
   return (
-    <article className={cn("space-y-2 rounded-lg border border-border bg-surface p-4", pending && "opacity-60")}>
+    <article className={cn("space-y-2 hud-panel p-4", pending && "opacity-60")}>
       <header className="flex flex-wrap items-start gap-2">
         <h3 className={cn("min-w-0 flex-1 font-medium", done && "text-text-muted")}>{item.title}</h3>
         <Badge variant="secondary" className={cn(done && "text-success")}>

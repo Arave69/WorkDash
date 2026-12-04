@@ -33,11 +33,11 @@ export default async function RadarPage({ searchParams }: PageProps<"/radar">) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Radar</h1>
+        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Radar</h1>
         <RefreshButton />
       </div>
       {briefing && (
-        <section aria-label="Latest briefing" className="space-y-2 rounded-lg border border-border bg-surface p-4 text-sm">
+        <section aria-label="Latest briefing" className="space-y-2 hud-panel p-4 text-sm">
           <Prose text={briefing.contentMd} clickable />
         </section>
       )}
@@ -59,7 +59,7 @@ export default async function RadarPage({ searchParams }: PageProps<"/radar">) {
         return (
           group.length > 0 && (
             <section key={c} className="space-y-2">
-              <h2 className="text-sm font-semibold text-text-muted">{CATEGORY_LABEL[c]}</h2>
+              <h2 className="hud-title">{CATEGORY_LABEL[c]}</h2>
               <div className="grid gap-2 xl:grid-cols-2">
                 {group.map((i) => (
                   <RadarItemRow key={i.id} item={i} />

@@ -28,14 +28,14 @@ export function EducationSection({ items }: { items: Education[] }) {
   return (
     <section aria-labelledby="edu" className={`space-y-3 ${pending ? "opacity-60" : ""}`}>
       <div className="flex items-center justify-between">
-        <h2 id="edu" className="text-sm font-medium text-text-muted">
+        <h2 id="edu" className="hud-title">
           Education
         </h2>
         <EntryDialog title="Add education" trigger="Add education" fields={fields()} onSave={save(null)} />
       </div>
       <ul className="space-y-2">
         {items.map((e) => (
-          <li key={e.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+          <li key={e.id} className="flex flex-wrap items-center gap-2 hud-panel px-4 py-3 text-sm">
             <span className="min-w-0 flex-1">
               {e.qualification}
               {e.field && `, ${e.field}`} <span className="text-text-muted">— {e.institution}</span>

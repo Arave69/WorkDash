@@ -19,8 +19,8 @@ export function LabReview({ threadId, feedbackMd }: { threadId: string | null; f
   useEffect(load, [load, feedbackMd]);
 
   return (
-    <section aria-label="Review" className="space-y-3 rounded-lg border border-border bg-surface p-4 text-sm">
-      <h2 className="font-medium">Review</h2>
+    <section aria-label="Review" className="space-y-3 hud-panel p-4 text-sm">
+      <h2 className="hud-title">Review</h2>
       <Prose text={feedbackMd} clickable={false} />
       {last?.cards.map((c) => (
         <ApprovalCard

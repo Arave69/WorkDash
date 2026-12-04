@@ -120,7 +120,7 @@ export function ChatPanel() {
       aria-label="Chat"
       aria-hidden={!open}
       className={cn(
-        "fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-border bg-bg shadow-xl transition-transform",
+        "fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-border bg-overlay shadow-xl transition-transform",
         open ? "translate-x-0" : "pointer-events-none translate-x-full",
       )}
     >

@@ -20,17 +20,18 @@ export function Sidebar() {
   return (
     <nav
       aria-label="Main"
-      className="flex gap-1 overflow-x-auto border-b border-border bg-surface px-4 py-2 md:w-48 md:shrink-0 md:flex-col md:border-r md:border-b-0 md:px-3 md:py-4"
+      className="flex gap-1 overflow-x-auto border-b border-border bg-surface backdrop-blur-md px-4 py-2 md:w-48 md:shrink-0 md:flex-col md:border-r md:border-b-0 md:px-3 md:py-4"
     >
-      <span className="hidden px-2 pb-4 text-sm font-semibold text-text-muted md:block">Command Center</span>
+      <span className="font-hud hidden px-2 pb-4 text-sm text-brand [text-shadow:var(--cc-glow)] md:block">COMMAND//CTR</span>
       {NAV.map((item) => (
         <Link
           key={item.href}
           href={item.href}
           aria-current={isActive(item.href) ? "page" : undefined}
           className={cn(
-            "rounded-md px-3 py-2 text-sm whitespace-nowrap text-text-muted hover:bg-surface-2 hover:text-text",
-            isActive(item.href) && "bg-surface-2 text-brand",
+            "font-hud border-l-2 border-transparent px-3 py-2 text-sm tracking-[0.14em] whitespace-nowrap text-text-muted uppercase transition-colors duration-200 hover:bg-surface-2 hover:text-text",
+            isActive(item.href) &&
+              "border-brand bg-gradient-to-r from-brand/15 to-transparent text-brand [text-shadow:var(--cc-glow)]",
           )}
         >
           {item.label}

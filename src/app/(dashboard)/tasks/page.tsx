@@ -21,7 +21,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Tasks</h1>
+      <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Tasks</h1>
       <QuickAdd scheduleToday={false} placeholder="Add to backlog… (end with ~30m to estimate)" />
       <nav aria-label="Filter by status" className="flex gap-1">
         {FILTERS.map((f) => {

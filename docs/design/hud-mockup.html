@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Command Center — HUD mockup (sample data)</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Geist:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #070d12; --glass: rgba(14, 28, 36, 0.55); --glass-2: rgba(22, 40, 50, 0.6);
+    --line: rgba(79, 195, 209, 0.22); --line-strong: rgba(79, 195, 209, 0.55);
+    --text: #d5e3e8; --muted: #7f98a3; --accent: #4fc3d1;
+    --success: #6fb59a; --warning: #d1a866; --danger: #d27c7c;
+    --glow: 0 0 10px rgba(79, 195, 209, 0.45);
+    --mono: "Share Tech Mono", ui-monospace, monospace; --sans: "Geist", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text); font: 14px/1.5 var(--sans);
+    background:
+      radial-gradient(900px 500px at 50% 35%, rgba(79,195,209,0.10), transparent 70%),
+      radial-gradient(600px 400px at 85% 90%, rgba(111,181,154,0.07), transparent 70%),
+      linear-gradient(rgba(79,195,209,0.04) 1px, transparent 1px) 0 0 / 32px 32px,
+      linear-gradient(90deg, rgba(79,195,209,0.04) 1px, transparent 1px) 0 0 / 32px 32px,
+      var(--bg);
+  }
+  .shell { display: grid; grid-template-columns: 190px 1fr; min-height: 100vh; }
+  nav { border-right: 1px solid var(--line); background: rgba(7,13,18,0.6); backdrop-filter: blur(10px); padding: 18px 12px; }
+  .brand { font: 15px var(--mono); letter-spacing: .18em; color: var(--accent); text-shadow: var(--glow); padding: 0 8px 18px; }
+  nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 2px 0; color: var(--muted); text-decoration: none; font: 13px var(--mono); letter-spacing: .12em; text-transform: uppercase; border-left: 2px solid transparent; transition: all .2s; }
+  nav a:hover { color: var(--text); background: rgba(79,195,209,0.06); }
+  nav a.on { color: var(--accent); border-left-color: var(--accent); background: linear-gradient(90deg, rgba(79,195,209,0.14), transparent); text-shadow: var(--glow); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--line); font: 12px var(--mono); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+  .status { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 0 rgba(111,181,154,.6); animation: ping 2s infinite; }
+  .scanbar { flex: 1; margin: 0 24px; height: 1px; background: var(--line); position: relative; overflow: hidden; }
+  .scanbar::after { content: ""; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: sweep 3.5s linear infinite; }
+  main { padding: 20px 24px; display: grid; gap: 16px; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr); grid-template-areas: "eff core goals" "tasks tasks radar" "lab growth radar"; }
+  @media (max-width: 1100px) { .shell { grid-template-columns: 1fr; } nav { display: none; } main { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "core core" "eff goals" "tasks tasks" "radar radar" "lab growth"; } }
+  .panel { position: relative; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(14px) saturate(140%); padding: 14px 16px; opacity: 0; transform: translateY(10px); animation: boot .6s cubic-bezier(.2,.7,.2,1) forwards; transition: border-color .25s; }
+  .panel:hover { border-color: var(--line-strong); }
+  .panel::before, .panel::after { content: ""; position: absolute; width: 12px; height: 12px; border: 2px solid var(--accent); opacity: .8; }
+  .panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+  .panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+  .panel:nth-child(2) { animation-delay: .08s } .panel:nth-child(3) { animation-delay: .16s } .panel:nth-child(4) { animation-delay: .24s } .panel:nth-child(5) { animation-delay: .32s } .panel:nth-child(6) { animation-delay: .4s } .panel:nth-child(7) { animation-delay: .48s }
+  h2 { margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; font: 14px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--text); }
+  h2 span.t { border-left: 3px solid var(--accent); padding-left: 8px; }
+  h2 small { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line); padding: 1px 6px; }
+  .big { font: 40px var(--mono); color: var(--accent); text-shadow: var(--glow); line-height: 1; }
+  .label { font: 11px var(--mono); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+  .bars { display: flex; gap: 6px; align-items: flex-end; height: 70px; margin-top: 12px; }
+  .bars div { flex: 1; background: linear-gradient(to top, rgba(79,195,209,.25), rgba(79,195,209,.8)); transform-origin: bottom; animation: grow .9s cubic-bezier(.2,.7,.2,1) both; }
+  .core { grid-area: core; display: grid; place-items: center; text-align: center; padding: 18px; }
+  .ring-wrap { position: relative; width: 220px; height: 220px; }
+  .ring-wrap svg { position: absolute; inset: 0; }
+  .spin { animation: spin 24s linear infinite; transform-origin: 50% 50%; }
+  .spin-r { animation: spin 40s linear infinite reverse; transform-origin: 50% 50%; }
+  .arc { stroke-dasharray: 534; stroke-dashoffset: 534; animation: draw 1.6s .3s cubic-bezier(.2,.7,.2,1) forwards; filter: drop-shadow(0 0 6px rgba(79,195,209,.6)); }
+  .core-mid { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 4px; }
+  .sweep { position: absolute; inset: 22px; border-radius: 50%; background: conic-gradient(from 0deg, rgba(79,195,209,.22), transparent 25%); animation: spin 4s linear infinite; }
+  .task { display: grid; grid-template-columns: 18px 1fr auto auto; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid rgba(79,195,209,0.08); transition: background .2s; }
+  .task:hover { background: rgba(79,195,209,0.05); }
+  .box { width: 14px; height: 14px; border: 1px solid var(--line-strong); }
+  .box.done { background: var(--success); border-color: var(--success); }
+  .chip { font: 11px var(--mono); padding: 1px 6px; border: 1px solid var(--line); color: var(--muted); }
+  .chip.warn { color: var(--warning); border-color: rgba(209,168,102,.4); }
+  .goal { display: grid; grid-template-columns: 54px 1fr; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .mini { width: 54px; height: 54px; }
+  .mini circle.v { stroke-dasharray: 145; stroke-dashoffset: 145; animation: draw 1.4s .5s ease-out forwards; }
+  .news { padding: 8px 0; border-bottom: 1px solid rgba(79,195,209,0.08); }
+  .news a { color: var(--text); text-decoration: none; } .news a:hover { color: var(--accent); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { border: 1px solid var(--line); padding: 10px; background: var(--glass-2); }
+  .stat .n { font: 26px var(--mono); color: var(--text); }
+  .note { position: fixed; bottom: 10px; right: 14px; font: 11px var(--mono); color: var(--muted); }
+  @keyframes boot { to { opacity: 1; transform: none; } }
+  @keyframes grow { from { transform: scaleY(0); } }
+  @keyframes draw { to { stroke-dashoffset: var(--off, 0); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes sweep { from { left: -30%; } to { left: 100%; } }
+  @keyframes ping { 70% { box-shadow: 0 0 0 8px rgba(111,181,154,0); } 100% { box-shadow: 0 0 0 0 rgba(111,181,154,0); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav aria-label="Main">
+    <div class="brand">COMMAND//CTR</div>
+    <a class="on" href="#">Today</a><a href="#">Tasks</a><a href="#">Goals</a><a href="#">Growth</a><a href="#">Radar</a><a href="#">Lab</a><a href="#">Resume</a>
+  </nav>
+  <div>
+    <header>
+      <span>Thursday, 4 December 2026</span>
+      <span class="scanbar"></span>
+      <span class="status"><span class="dot"></span>Local Claude connected</span>
+      <span style="margin-left:24px">Chat ⌃J · Lock</span>
+    </header>
+    <main>
+      <section class="panel" style="grid-area: eff">
+        <h2><span class="t">Efficiency</span><small>TODAY</small></h2>
+        <div class="big" data-count="5">0</div><div class="label">of 8 tasks done</div>
+        <div style="margin-top:10px" class="label">Est 4h 00m · <span style="color:var(--warning)">Act 4h 20m</span></div>
+        <div class="bars" aria-label="Last 7 days">
+          <div style="height:40%"></div><div style="height:75%;animation-delay:.05s"></div><div style="height:55%;animation-delay:.1s"></div><div style="height:90%;animation-delay:.15s"></div><div style="height:30%;animation-delay:.2s"></div><div style="height:65%;animation-delay:.25s"></div><div style="height:62%;animation-delay:.3s"></div>
+        </div>
+        <div class="label" style="display:flex;justify-content:space-between;margin-top:4px"><span>Fri</span><span>Thu</span></div>
+      </section>
+
+      <section class="panel core" aria-label="Today's completion and Claude status">
+        <div class="ring-wrap">
+          <div class="sweep"></div>
+          <svg viewBox="0 0 220 220" class="spin" aria-hidden="true"><circle cx="110" cy="110" r="104" fill="none" stroke="rgba(79,195,209,.35)" stroke-width="1" stroke-dasharray="3 9"/></svg>
+          <svg viewBox="0 0 220 220" class="spin-r" aria-hidden="true"><circle cx="110" cy="110" r="96" fill="none" stroke="rgba(79,195,209,.25)" stroke-width="6" stroke-dasharray="40 30 4 30"/></svg>
+          <svg viewBox="0 0 220 220" aria-hidden="true" style="transform:rotate(-90deg)"><circle cx="110" cy="110" r="85" fill="none" stroke="rgba(79,195,209,.12)" stroke-width="8"/><circle class="arc" cx="110" cy="110" r="85" fill="none" stroke="#4fc3d1" stroke-width="8" stroke-linecap="square" style="--off:203"/></svg>
+          <div class="core-mid"><div class="big" style="font-size:46px"><span data-count="62">0</span>%</div><div class="label">Day complete</div></div>
+        </div>
+        <div class="label" style="margin-top:10px">Focus · Fix ETL job · 45/30m</div>
+      </section>
+
+      <section class="panel" style="grid-area: goals">
+        <h2><span class="t">Goals</span><small>3 ACTIVE</small></h2>
+        <div class="goal"><svg class="mini" viewBox="0 0 54 54" style="transform:rotate(-90deg)"><circle cx="27" cy="27" r="23" fill="none" stroke="rgba(79,195,209,.12)" stroke-width="4"/><circle class="v" cx="27" cy="27" r="23" fill="none" stroke="#4fc3d1" stroke-width="4" style="--off:58"/></svg><div><div>AWS Data Engineer cert</div><div class="label">60% · target 2027-03-01</div></div></div>
+        <div class="goal"><svg class="mini" viewBox="0 0 54 54" style="transform:rotate(-90deg)"><circle cx="27" cy="27" r="23" fill="none" stroke="rgba(79,195,209,.12)" stroke-width="4"/><circle class="v" cx="27" cy="27" r="23" fill="none" stroke="#6fb59a" stroke-width="4" style="--off:29"/></svg><div><div>Factory OEE dashboard</div><div class="label">80% · target 2026-12-20</div></div></div>
+        <div class="goal"><svg class="mini" viewBox="0 0 54 54" style="transform:rotate(-90deg)"><circle cx="27" cy="27" r="23" fill="none" stroke="rgba(79,195,209,.12)" stroke-width="4"/><circle class="v" cx="27" cy="27" r="23" fill="none" stroke="#d1a866" stroke-width="4" style="--off:116"/></svg><div><div>Learn dbt</div><div class="label" style="color:var(--warning)">20% · due in 5 days</div></div></div>
+      </section>
+
+      <section class="panel" style="grid-area: tasks">
+        <h2><span class="t">Today's tasks</span><small>+ QUICK ADD</small></h2>
+        <div class="task"><span class="box done"></span><span style="color:var(--muted);text-decoration:line-through">Check line 3 sensor gateway</span><span class="chip">20/20m</span><span class="chip">OEE</span></div>
+        <div class="task"><span class="box"></span><span>Fix ETL job for machine health feed</span><span class="chip warn">45/30m</span><span class="chip">▶ timer</span></div>
+        <div class="task"><span class="box"></span><span>Review PR for network monitor</span><span class="chip">~20m</span><span class="chip">—</span></div>
+        <div class="task"><span class="box"></span><span>Learn: Claude Code plugins update</span><span class="chip">~30m</span><span class="chip">RADAR</span></div>
+      </section>
+
+      <section class="panel" style="grid-area: radar">
+        <h2><span class="t">Radar</span><small>12 NEW</small></h2>
+        <div class="label">Last briefing · 3 Dec 2026 09:12</div>
+        <div class="news"><a href="#">New Claude model release notes</a><div class="label">Claude · 2 citations</div></div>
+        <div class="news"><a href="#">MCP server for time-series databases</a><div class="label">MCP · 3 citations</div></div>
+        <div class="news"><a href="#">DuckDB 1.4 adds faster Parquet scans</a><div class="label">Data tools · 1 citation</div></div>
+        <div class="news"><a href="#">Cloud cost anomaly alerts, new GA</a><div class="label">Cloud · 2 citations</div></div>
+      </section>
+
+      <section class="panel" style="grid-area: lab">
+        <h2><span class="t">Lab</span><small>SANDBOX</small></h2>
+        <div class="stats"><div class="stat"><div class="n" data-count="2">0</div><div class="label">Active</div></div><div class="stat"><div class="n" data-count="5">0</div><div class="label">Reviewed</div></div><div class="stat"><div class="n" style="color:var(--success)">ON</div><div class="label">Offline</div></div></div>
+      </section>
+
+      <section class="panel" style="grid-area: growth">
+        <h2><span class="t">Growth · Resume</span><small>PLAN</small></h2>
+        <div class="stats"><div class="stat"><div class="n" data-count="4">0</div><div class="label">Learning</div></div><div class="stat"><div class="n" data-count="2">0</div><div class="label">Certs</div></div><div class="stat"><div class="n" data-count="11">0</div><div class="label">Bullets</div></div></div>
+      </section>
+    </main>
+  </div>
+</div>
+<div class="note">MOCKUP · SAMPLE DATA</div>
+<script>
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelectorAll("[data-count]").forEach((el) => {
+    const end = +el.dataset.count; if (reduce) { el.textContent = end; return; }
+    const t0 = performance.now(), dur = 1200;
+    const step = (t) => { const p = Math.min(1, (t - t0) / dur); el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+    setTimeout(() => requestAnimationFrame(step), 300);
+  });
+</script>
+</body>
+</html>
