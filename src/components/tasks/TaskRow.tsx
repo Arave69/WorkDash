@@ -33,7 +33,7 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
   const today = todayKL();
 
   return (
-    <li className={cn("flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface px-3 py-2", pending && "opacity-60")}>
+    <li className={cn("flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface px-3 py-2 backdrop-blur-md", pending && "opacity-60")}>
       <Checkbox
         checked={done}
         aria-label={done ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
