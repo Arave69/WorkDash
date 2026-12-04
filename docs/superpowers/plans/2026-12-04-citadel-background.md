@@ -119,6 +119,7 @@ Paste this into a Command Center page with `javascript_tool`, at least 1 second 
 
 - `bare` lists text with no background layer between it and the page background.
 - `fails` lists text under 4.5:1.
+- Elements are labelled by DOM path, not by their text, because page text is the owner's data.
 
 ```js
 (async () => {
@@ -136,6 +137,7 @@ Paste this into a Command Center page with `javascript_tool`, at least 1 second 
   // Content scrolls, so any text can sit over the brightest pixel on screen.
   const brightest = d => { let best = null, bl = -1; for (let i = 0; i < d.length; i += 8) { const p = over([d[i], d[i + 1], d[i + 2]], [...BG, WASH]), l = L(p); if (l > bl) { bl = l; best = p; } } return best; };
   const worstRaw = brightest(draw(0)), worstBlur = brightest(draw(12));
+  const path = el => { const out = []; for (let e = el; e && e !== document.body && out.length < 5; e = e.parentElement) { const cls = [...e.classList].find(c => /hud|panel|strip|title/.test(c)); out.unshift(e.tagName.toLowerCase() + (cls ? "." + cls : "")); } return out.join(">"); };
   const bare = [], fails = []; let min = Infinity;
   for (const el of document.querySelectorAll("body *")) {
     if (el.closest('[role="dialog"], [role="menu"], script, style, [aria-hidden="true"]')) continue;
@@ -143,7 +145,7 @@ Paste this into a Command Center page with `javascript_tool`, at least 1 second 
     const r = el.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(el).visibility === "hidden") continue;
     const layers = []; let outer = null;
     for (let e = el; e && e !== document.body; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { layers.unshift(c); outer = e; } }
-    const label = `${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 30)}"`;
+    const label = path(el); // DOM path, never page text: page text is the owner's data
     if (!layers.length) { bare.push(label); continue; }
     const base = getComputedStyle(outer).backdropFilter.includes("blur") ? worstBlur : worstRaw;
     const bg = layers.reduce(over, base);
