@@ -122,7 +122,7 @@ Layout (desktop ≥ 1100px), three columns `minmax(0,1fr) minmax(0,1.25fr) minma
 └──────────────┴────────────────────┴──────────────┘
 ```
 
-Breakpoints are container-based, not viewport-based, because the sidebar and the chat panel take width: the Today wrapper is an `@container`; three columns at container width ≥ 64rem (Tailwind `@5xl:`), two columns at ≥ 40rem (`@xl:`, order core, efficiency+goals, tasks, radar, lab+growth), one column below. No horizontal scroll at 375px viewport.
+Breakpoints are container-based, not viewport-based, because the sidebar and the chat panel take width: the Today wrapper is an `@container`; three columns at container width ≥ 64rem (Tailwind `@5xl:`), two columns at ≥ 36rem (`@xl:`, order core, efficiency+goals, tasks, radar, lab+growth), one column below. No horizontal scroll at 375px viewport.
 
 Page heading: a visible h1 "Today" (`font-hud`, uppercase) with the KL date sits above the grid. The tasks panel title is "Today's tasks".
 

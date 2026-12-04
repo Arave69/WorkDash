@@ -3,6 +3,7 @@ import { HudPanel } from "@/components/ui/hud-panel";
 import { StatTile } from "./LabPanel";
 
 export function GrowthPanel({ inProgress, certsDone, bullets, index, className }: { inProgress: number; certsDone: number; bullets: number; index?: number; className?: string }) {
+  const empty = inProgress + certsDone + bullets === 0;
   return (
     <HudPanel
       title="Growth · Resume"
@@ -19,11 +20,15 @@ export function GrowthPanel({ inProgress, certsDone, bullets, index, className }
         </span>
       }
     >
-      <div className="grid grid-cols-3 gap-2">
-        <StatTile label="In progress" value={inProgress} />
-        <StatTile label="Certs done" value={certsDone} />
-        <StatTile label="Bullets" value={bullets} />
-      </div>
+      {empty ? (
+        <p className="text-sm text-text-muted">Nothing in growth or resume yet.</p>
+      ) : (
+        <div className="grid grid-cols-3 gap-2">
+          <StatTile label="In progress" value={inProgress} />
+          <StatTile label="Certs done" value={certsDone} />
+          <StatTile label="Bullets" value={bullets} />
+        </div>
+      )}
     </HudPanel>
   );
 }

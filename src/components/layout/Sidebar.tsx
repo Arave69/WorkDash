@@ -22,7 +22,7 @@ export function Sidebar() {
       aria-label="Main"
       className="flex gap-1 overflow-x-auto border-b border-border bg-surface backdrop-blur-md px-4 py-2 md:w-48 md:shrink-0 md:flex-col md:border-r md:border-b-0 md:px-3 md:py-4"
     >
-      <span className="font-hud hidden px-2 pb-4 text-sm font-semibold text-brand [text-shadow:var(--cc-glow)] md:block">COMMAND//CTR</span>
+      <span className="font-hud hidden px-2 pb-4 text-sm text-brand [text-shadow:var(--cc-glow)] md:block">COMMAND//CTR</span>
       {NAV.map((item) => (
         <Link
           key={item.href}
