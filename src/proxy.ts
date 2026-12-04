@@ -13,6 +13,8 @@ export async function proxy(req: NextRequest) {
   if (verdict === "forbidden") return new NextResponse("Forbidden", { status: 403 });
 
   if (req.nextUrl.pathname === "/login") return NextResponse.next();
+  // Decorative background must load on the login page; exact path so other /local/ files never become public.
+  if ((req.method === "GET" || req.method === "HEAD") && req.nextUrl.pathname === "/local/citadel.jpg") return NextResponse.next();
   // Server actions check the session themselves (requireSession); a 307 here
   // would hand the client HTML instead of an action response.
   if (req.method === "POST" && req.headers.has("next-action")) return NextResponse.next();
