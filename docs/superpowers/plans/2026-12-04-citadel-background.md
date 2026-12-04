@@ -120,6 +120,7 @@ Paste this into a Command Center page with `javascript_tool`, at least 1 second 
 - `bare` lists text with no background layer between it and the page background.
 - `fails` lists text under 4.5:1.
 - Elements are labelled by DOM path, not by their text, because page text is the owner's data.
+- The script also leaves out the cyan and green glows, which lighten slightly, so it is only conservative for blurred glass. Every glass surface on the background must blur (`backdrop-blur-md` or `.hud-strip`/`.hud-panel`).
 
 ```js
 (async () => {
