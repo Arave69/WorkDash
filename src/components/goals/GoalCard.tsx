@@ -15,7 +15,7 @@ export function GoalCard({ goal, tasks, today }: { goal: GoalWithProgress; tasks
   const manual = goal.progressManual != null;
 
   return (
-    <article className={cn("space-y-3 rounded-lg border border-border bg-surface p-4", pending && "opacity-60")}>
+    <article className={cn("space-y-3 hud-panel p-4", pending && "opacity-60")}>
       <header className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className={cn("font-medium", goal.status !== "active" && "text-text-muted line-through")}>{goal.title}</h3>

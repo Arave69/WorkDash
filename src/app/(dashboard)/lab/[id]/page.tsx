@@ -17,17 +17,17 @@ export default async function LabDetailPage({ params }: PageProps<"/lab/[id]">) 
         ← All labs
       </Link>
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-semibold">{lab.title}</h1>
+        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">{lab.title}</h1>
         <Badge variant="secondary">{lab.status}</Badge>
         <span className="text-xs text-text-muted">
           {lab.runtime} · {lab.cloud} · {lab.difficulty}
         </span>
       </div>
-      <section aria-label="Brief" className="rounded-lg border border-border bg-surface p-4 text-sm">
+      <section aria-label="Brief" className="hud-panel p-4 text-sm">
         <Prose text={lab.briefMd} clickable />
       </section>
       {lab.hintsMd && (
-        <details className="rounded-lg border border-border bg-surface p-4 text-sm">
+        <details className="hud-panel p-4 text-sm">
           <summary className="cursor-pointer font-medium">Hints</summary>
           <div className="pt-2">
             <Prose text={lab.hintsMd} clickable />
@@ -35,7 +35,7 @@ export default async function LabDetailPage({ params }: PageProps<"/lab/[id]">) 
         </details>
       )}
       {lab.setupCode && (
-        <details className="rounded-lg border border-border bg-surface p-4 text-sm">
+        <details className="hud-panel p-4 text-sm">
           <summary className="cursor-pointer font-medium">Setup code (runs before yours)</summary>
           <pre className="max-h-96 overflow-auto pt-2 font-mono text-xs whitespace-pre">{lab.setupCode}</pre>
         </details>

@@ -7,7 +7,7 @@ export default async function LabPage() {
   const labs = listLabs(getDb());
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Lab</h1>
+      <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Lab</h1>
       <LabForm />
       {!labs.length && <p className="py-6 text-center text-sm text-text-muted">No labs yet. Generate one above.</p>}
       <ul className="space-y-2">

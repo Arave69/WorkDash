@@ -20,7 +20,7 @@ export function RadarItemRow({ item }: { item: RadarItem }) {
     });
 
   return (
-    <article className={cn("space-y-1 rounded-lg border border-border bg-surface p-3", pending && "opacity-60")}>
+    <article className={cn("space-y-1 hud-panel p-3", pending && "opacity-60")}>
       <a href={item.url} target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">
         {item.title}
       </a>

@@ -31,7 +31,7 @@ export function ProfileForm({ profile }: { profile: ResumeProfile | null }) {
           }
         })
       }
-      className="grid gap-3 rounded-lg border border-border bg-surface p-4 md:grid-cols-2"
+      className="grid gap-3 hud-panel p-4 md:grid-cols-2"
     >
       <Label className="grid gap-1 text-xs text-text-muted">
         Full name

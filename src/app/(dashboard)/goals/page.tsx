@@ -16,7 +16,7 @@ export default async function GoalsPage({ searchParams }: PageProps<"/goals">) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Goals</h1>
+        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Goals</h1>
         <GoalForm defaultHorizon={horizon} />
       </div>
       <nav aria-label="Horizon" className="flex gap-1">

@@ -63,7 +63,7 @@ export function LabForm() {
   }
 
   return (
-    <form onSubmit={submit} aria-label="Generate a lab" className="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-3">
+    <form onSubmit={submit} aria-label="Generate a lab" className="grid gap-3 hud-panel p-4 sm:grid-cols-3">
       <Label className="grid gap-1 text-xs text-text-muted">
         Scenario
         <select name="scenarioType" value={scenario} onChange={(e) => setScenario(e.target.value as typeof scenario)} disabled={busy} className={selectCls}>

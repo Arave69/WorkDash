@@ -19,7 +19,7 @@ export default async function GrowthPage({ searchParams }: PageProps<"/growth">)
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Growth</h1>
+        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Growth</h1>
         <PlanItemForm kind={kind} goals={goals} />
       </div>
       <nav aria-label="Kind" className="flex gap-1 overflow-x-auto">
