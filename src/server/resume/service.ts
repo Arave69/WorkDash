@@ -90,6 +90,10 @@ export function listBullets(db: Db, experienceId: string | null): ResumeBullet[]
     .all();
 }
 
+export function countBullets(db: Db): number {
+  return db.select({ n: sql<number>`count(*)` }).from(resumeBullets).get()!.n;
+}
+
 export function createBullet(
   db: Db,
   input: { text: string; experienceId?: string | null; planItemId?: string | null; labId?: string | null },
