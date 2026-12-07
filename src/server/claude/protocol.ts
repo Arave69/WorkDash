@@ -2,6 +2,7 @@ import { z } from "zod";
 import { dateInput, idInput } from "@/server/tasks/schemas";
 import { httpUrl, PLAN_KINDS } from "@/server/growth/schemas";
 import { experienceInput } from "@/server/resume/schemas";
+import { HORIZONS } from "@/server/db/schema";
 
 export type ClaudeMode = "advice" | "research";
 
@@ -32,7 +33,7 @@ export const suggestionSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("goal.create"),
-    payload: z.object({ title, description: z.string().max(5000).nullable().optional(), horizon: z.enum(["short", "long"]), targetDate: date }),
+    payload: z.object({ title, description: z.string().max(5000).nullable().optional(), horizon: z.enum(HORIZONS), targetDate: date }),
   }),
   z.object({
     type: z.literal("goal.breakdown"),

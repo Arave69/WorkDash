@@ -1,9 +1,11 @@
 import { clampPct, ringDashOffset } from "@/lib/hud";
 
-export function Ring({ pct, size, stroke, label, glow }: { pct: number; size: number; stroke: number; label: string; glow?: boolean }) {
+export function Ring({ pct, size, stroke, label }: { pct: number; size: number; stroke: number; label: string }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const arcStyle = { "--len": c, "--off": ringDashOffset(pct, c), strokeDasharray: c } as React.CSSProperties;
+  const off = ringDashOffset(pct, c);
+  // strokeDashoffset is the resting value; animate-draw only plays the entrance (and is off after boot)
+  const arcStyle = { "--len": c, "--off": off, strokeDasharray: c, strokeDashoffset: off } as React.CSSProperties;
   return (
     <div
       role="progressbar"
@@ -23,7 +25,7 @@ export function Ring({ pct, size, stroke, label, glow }: { pct: number; size: nu
           fill="none"
           strokeWidth={stroke}
           strokeLinecap="square"
-          className={`animate-draw stroke-brand ${glow ? "drop-shadow-[0_0_6px_var(--cc-accent)]" : ""}`}
+          className="animate-draw stroke-brand"
           style={arcStyle}
         />
       </svg>

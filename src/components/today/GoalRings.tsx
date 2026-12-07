@@ -24,7 +24,9 @@ export function GoalRings({ goals, today, index, className }: { goals: GoalWithP
             <Ring pct={g.progress} size={48} stroke={5} label={`${g.title} progress`} />
             <div className="min-w-0 flex-1">
               <div className="flex justify-between gap-2 text-sm">
-                <span className="truncate">{g.title}</span>
+                <Link href={`/goals?horizon=${g.horizon}`} className="truncate hover:text-brand hover:underline">
+                  {g.title}
+                </Link>
                 <span className="font-hud text-text-muted">{g.progress}%</span>
               </div>
               {g.targetDate && <p className={`text-xs ${dueClass(g.targetDate, today)}`}>Target {g.targetDate}</p>}

@@ -8,6 +8,7 @@ import { deleteTaskAction, setTaskStatusAction, startTimerAction, stopTimerActio
 import { todayKL } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { fmtMin } from "@/lib/format";
+import { dueClass } from "@/lib/due";
 import { TaskEditDialog, type Option } from "./TaskEditDialog";
 
 export const PRIORITY = { 1: "High", 2: "Med", 3: "Low" } as const;
@@ -33,14 +34,15 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
   const today = todayKL();
 
   return (
-    <li className={cn("flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface px-3 py-2 backdrop-blur-md", pending && "opacity-60")}>
+    // Narrow screens: title takes the row, actions wrap to a line under it. From sm up: one row.
+    <li className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-surface px-3 py-2 backdrop-blur-md", pending && "opacity-60")}>
       <Checkbox
         checked={done}
         aria-label={done ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
         onCheckedChange={(v) => start(() => setTaskStatusAction(task.id, v ? "done" : "todo"))}
       />
-      <div className="min-w-0 flex-1">
-        <p className={cn("truncate text-sm", done && "text-text-muted line-through")}>{task.title}</p>
+      <div className="min-w-0 flex-1 basis-[calc(100%-1.75rem)] sm:basis-0">
+        <p className={cn("text-sm break-words sm:truncate", done && "text-text-muted line-through")}>{task.title}</p>
         <p className="text-xs text-text-muted">
           {PRIORITY[task.priority as 1 | 2 | 3]}
           {task.estimateMin != null && ` · est ${fmtMin(task.estimateMin)}`}
@@ -49,10 +51,14 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
           {task.source === "email" && " · from email"}
           {showSchedule && task.scheduledFor && ` · ${task.scheduledFor === today ? "today" : task.scheduledFor}`}
           {task.dueDate && (
-            <span className={cn(task.dueDate < today && !done ? "text-danger" : "")}> · due {task.dueDate}</span>
+            <span className={done ? "" : dueClass(task.dueDate, today, 2)}>
+              {" "}· due {task.dueDate}
+              {!done && task.dueDate < today && " (overdue)"}
+            </span>
           )}
         </p>
       </div>
+      <div className="touch-targets flex w-full flex-wrap items-center gap-1 pl-5 sm:w-auto sm:pl-0">
       {running && <Elapsed since={task.timerStartedAt!} />}
       {!done && (
         <Button size="sm" variant="ghost" onClick={() => start(() => (running ? stopTimerAction(task.id) : startTimerAction(task.id)))}>
@@ -73,6 +79,7 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
       >
         Delete
       </Button>
+      </div>
     </li>
   );
 }

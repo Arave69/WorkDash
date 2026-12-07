@@ -31,7 +31,7 @@ export function Sidebar() {
           className={cn(
             "font-hud border-l-2 border-transparent px-3 py-2 text-sm tracking-[0.14em] whitespace-nowrap text-text-muted uppercase transition-colors duration-200 hover:bg-surface-2 hover:text-text",
             isActive(item.href) &&
-              "border-brand bg-gradient-to-r from-brand/15 to-transparent text-brand [text-shadow:var(--cc-glow)]",
+              "border-brand bg-surface-2 text-brand",
           )}
         >
           {item.label}

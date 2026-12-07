@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { hasSession } from "@/server/auth/require";
-import { lastRunStatus } from "@/server/claude/run";
+import { lastPlanLimits, lastRunStatus } from "@/server/claude/run";
 
 let cached: { at: number; installed: boolean } | null = null;
 
@@ -14,5 +14,5 @@ function probe(): Promise<boolean> {
 export async function GET(): Promise<Response> {
   if (!(await hasSession())) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!cached || Date.now() - cached.at > 60_000) cached = { at: Date.now(), installed: await probe() };
-  return Response.json({ installed: cached.installed, lastRun: lastRunStatus() });
+  return Response.json({ installed: cached.installed, lastRun: lastRunStatus(), limits: lastPlanLimits() });
 }

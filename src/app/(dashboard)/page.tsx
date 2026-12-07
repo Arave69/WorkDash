@@ -1,5 +1,6 @@
+import { ChevronRightIcon } from "lucide-react";
 import { getDb } from "@/server/db/client";
-import { completionHistory, dailyStats, listTasksForDay } from "@/server/tasks/service";
+import { completionHistory, dailyStats, listTasksForDay, listUnfinishedBefore } from "@/server/tasks/service";
 import { linkOptions } from "@/server/options";
 import { listGoals } from "@/server/goals/service";
 import { latestBriefing, listRadar } from "@/server/radar/service";
@@ -11,41 +12,46 @@ import { todayKL } from "@/lib/dates";
 import { HudPanel } from "@/components/ui/hud-panel";
 import { QuickAdd } from "@/components/tasks/QuickAdd";
 import { TaskList } from "@/components/tasks/TaskList";
-import { CoreRing } from "@/components/today/CoreRing";
-import { EfficiencyPanel } from "@/components/today/EfficiencyPanel";
+import { DayStrip } from "@/components/today/DayStrip";
 import { GoalRings } from "@/components/today/GoalRings";
+import { HistoryPanel } from "@/components/today/HistoryPanel";
 import { RadarPanel } from "@/components/today/RadarPanel";
-import { LabPanel } from "@/components/today/LabPanel";
-import { GrowthPanel } from "@/components/today/GrowthPanel";
+import { PracticePanel } from "@/components/today/PracticePanel";
 
 export default function TodayPage() {
   const db = getDb();
   const today = todayKL();
   const { goals, planItems } = linkOptions(db);
   const stats = dailyStats(db, today);
-  const growth = growthCounts(listPlanItems(db));
-  const dateLabel = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-MY", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const earlier = listUnfinishedBefore(db, today);
 
   return (
     <div className="space-y-4">
-      <div className="hud-strip flex flex-wrap items-baseline gap-x-4 gap-y-1 p-3">
-        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Today</h1>
-        <p className="text-sm text-text">{dateLabel}</p>
-      </div>
+      <DayStrip {...stats} />
       <div className="@container">
-        <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @xl:[grid-template-areas:'core_core'_'eff_goals'_'tasks_tasks'_'radar_radar'_'lab_growth'] @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] @5xl:[grid-template-areas:'eff_core_goals'_'tasks_tasks_radar'_'lab_growth_radar']">
-          <CoreRing {...stats} index={0} className="min-w-0 @xl:[grid-area:core]" />
-          <EfficiencyPanel stats={stats} history={completionHistory(db, today)} index={1} className="min-w-0 @xl:[grid-area:eff]" />
-          <GoalRings goals={listGoals(db, { status: "active" }).slice(0, 3)} today={today} index={2} className="min-w-0 @xl:[grid-area:goals]" />
-          <HudPanel title="Today's tasks" index={3} className="min-w-0 @xl:[grid-area:tasks]">
+        {/* The day's plan leads; everything else is a supporting column (stacked below it on narrow screens). */}
+        <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] @4xl:items-start">
+          <HudPanel title="Today's tasks" index={0} className="min-w-0">
             <div className="space-y-4">
               <QuickAdd scheduleToday />
               <TaskList tasks={listTasksForDay(db, today)} goals={goals} planItems={planItems} empty="Nothing planned yet. Add your first task above." />
+              {earlier.length > 0 && (
+                <details open={earlier.length <= 5} className="group border-t border-border pt-4">
+                  <summary className="mb-3 flex cursor-pointer list-none items-center gap-2 font-hud text-xs uppercase tracking-widest text-warning">
+                    <ChevronRightIcon aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
+                    Unfinished from earlier days · {earlier.length}
+                  </summary>
+                  <TaskList tasks={earlier} goals={goals} planItems={planItems} showSchedule />
+                </details>
+              )}
             </div>
           </HudPanel>
-          <RadarPanel items={listRadar(db, { status: "new" })} briefingAt={latestBriefing(db)?.createdAt ?? null} index={4} className="min-w-0 @xl:[grid-area:radar]" />
-          <LabPanel counts={labCounts(listLabs(db))} index={5} className="min-w-0 @xl:[grid-area:lab]" />
-          <GrowthPanel inProgress={growth.inProgress} certsDone={growth.certsDone} bullets={countBullets(db)} index={6} className="min-w-0 @xl:[grid-area:growth]" />
+          <div className="grid min-w-0 gap-4 @xl:grid-cols-2 @4xl:grid-cols-1">
+            <GoalRings goals={listGoals(db, { status: "active" }).slice(0, 3)} today={today} index={1} className="min-w-0" />
+            <HistoryPanel history={completionHistory(db, today)} index={2} className="min-w-0" />
+            <RadarPanel items={listRadar(db, { status: "new" })} briefingAt={latestBriefing(db)?.createdAt ?? null} index={3} className="min-w-0" />
+            <PracticePanel lab={labCounts(listLabs(db))} growth={growthCounts(listPlanItems(db))} bullets={countBullets(db)} index={4} className="min-w-0" />
+          </div>
         </div>
       </div>
     </div>
