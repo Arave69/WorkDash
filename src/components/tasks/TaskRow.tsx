@@ -57,8 +57,9 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
 
   return (
     // Checkbox, title, then the one frequent action (Start/Stop); the rest sit in the "…" menu.
-    <li className={cn(rowCls, pending && "opacity-60")}>
+    <li data-task-row="" className={cn(rowCls, "has-[[data-task-toggle]:focus-visible]:border-brand", pending && "opacity-60")}>
       <Checkbox
+        data-task-toggle=""
         checked={done}
         aria-label={done ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
         onCheckedChange={(v) => start(() => setTaskStatusAction(task.id, v ? "done" : "todo"))}

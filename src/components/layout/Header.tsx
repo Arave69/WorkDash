@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { todayKL } from "@/lib/dates";
 import { ChatButton } from "@/components/chat/ChatButton";
 import { StatusPill } from "./StatusPill";
+import { Shortcuts } from "./Shortcuts";
 
 export function Header() {
   const label = new Date(`${todayKL()}T12:00:00Z`).toLocaleDateString("en-MY", {
@@ -20,6 +21,7 @@ export function Header() {
       </div>
       <div aria-hidden className="mx-4 hidden h-px flex-1 bg-border md:block" />
       <div className="flex items-center gap-2">
+        <Shortcuts />
         <ChatButton />
         <form action={lockAction}>
           <Button variant="ghost" size="sm" type="submit">

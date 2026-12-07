@@ -59,7 +59,9 @@ export function QuickAdd({
     >
       <div className="relative">
         <Input
+          data-quick-add=""
           aria-label="Quick add task"
+          aria-keyshortcuts="/"
           aria-describedby={hintId}
           placeholder={placeholder ?? "Add a task…"}
           value={text}
