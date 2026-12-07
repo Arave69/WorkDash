@@ -9,7 +9,9 @@ import {
   createTask,
   dailyStats,
   deleteTask,
+  listTasks,
   listTasksForDay,
+  listUnfinishedBefore,
   setTaskStatus,
   startTimer,
   stopTimer,
@@ -107,6 +109,31 @@ describe("task service", () => {
     expect(h[0]).toEqual({ date: "2026-11-26", done: 0, total: 0 });
     expect(h[4]).toEqual({ date: "2026-11-30", done: 0, total: 1 });
     expect(h[6]).toEqual({ date: "2026-12-02", done: 1, total: 1 });
+  });
+});
+
+describe("listTasks range", () => {
+  it("keeps tasks scheduled or due inside the range", () => {
+    const db = createDb(":memory:");
+    createTask(db, { title: "scheduled in", scheduledFor: "2026-12-08" });
+    createTask(db, { title: "due in", dueDate: "2026-12-13" });
+    createTask(db, { title: "outside", scheduledFor: "2026-12-14", dueDate: "2026-12-06" });
+    createTask(db, { title: "backlog" });
+    const got = listTasks(db, { range: ["2026-12-07", "2026-12-13"] }).map((t) => t.title).sort();
+    expect(got).toEqual(["due in", "scheduled in"]);
+  });
+});
+
+describe("listUnfinishedBefore", () => {
+  it("keeps not-done tasks from earlier days, oldest first", () => {
+    const db = createDb(":memory:");
+    createTask(db, { title: "yesterday", scheduledFor: "2026-12-06" });
+    createTask(db, { title: "last week", scheduledFor: "2026-11-30" });
+    const done = createTask(db, { title: "done earlier", scheduledFor: "2026-12-05" });
+    setTaskStatus(db, done.id, "done", 1);
+    createTask(db, { title: "today", scheduledFor: "2026-12-07" });
+    createTask(db, { title: "backlog" });
+    expect(listUnfinishedBefore(db, "2026-12-07").map((t) => t.title)).toEqual(["last week", "yesterday"]);
   });
 });
 

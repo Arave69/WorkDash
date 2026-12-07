@@ -21,7 +21,7 @@ export function HudPanel({
       <header className="mb-3 flex items-center gap-2">
         <h2 id={id} className="hud-title">{title}</h2>
         {tag != null && (
-          <span className="rounded border border-border-strong px-1.5 py-0.5 font-hud text-[10px] uppercase tracking-widest text-text-muted">
+          <span className="rounded border border-border-strong px-1.5 py-0.5 font-hud text-xs uppercase tracking-widest text-text-muted">
             {tag}
           </span>
         )}

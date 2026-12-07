@@ -1,6 +1,7 @@
 import type { Suggestion } from "@/server/claude/protocol";
 import type { PlanItem, Task } from "@/server/db/schema";
 import { fmtMin } from "@/lib/format";
+import { HORIZON_LABEL } from "@/lib/horizons";
 
 /** Current values the card needs to show "before → after". Built server-side, passed to the client. */
 export type Lookup = {
@@ -50,7 +51,7 @@ export function describeSuggestion(s: Suggestion, lookup: Lookup): { title: stri
     case "goal.create": {
       const p = s.payload;
       return {
-        title: `Add ${p.horizon}-term goal: ${p.title}`,
+        title: `Add ${HORIZON_LABEL[p.horizon].toLowerCase()} goal: ${p.title}`,
         lines: [p.targetDate ? `Target ${p.targetDate}` : "", p.description ?? ""].filter(Boolean),
       };
     }

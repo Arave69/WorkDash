@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { Task } from "@/server/db/schema";
 import type { GoalWithProgress } from "@/server/goals/service";
 import { Button } from "@/components/ui/button";
@@ -13,14 +13,26 @@ import { GoalForm } from "./GoalForm";
 export function GoalCard({ goal, tasks, today }: { goal: GoalWithProgress; tasks: Task[]; today: string }) {
   const [pending, start] = useTransition();
   const manual = goal.progressManual != null;
+  // Controlled slider that follows the saved progress (e.g. after "Use tasks").
+  const [slider, setSlider] = useState(goal.progress);
+  const [savedProgress, setSavedProgress] = useState(goal.progress);
+  if (goal.progress !== savedProgress) {
+    setSavedProgress(goal.progress);
+    setSlider(goal.progress);
+  }
+  const commitSlider = (v: number) => {
+    if (v !== goal.progress) start(() => updateGoalAction(goal.id, { progressManual: v }));
+  };
 
   return (
     <article className={cn("space-y-3 hud-panel p-4", pending && "opacity-60")}>
+      {/* Narrow screens: title on its own line, controls below it. From sm up: one row. */}
       <header className="flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <h3 className={cn("font-medium", goal.status !== "active" && "text-text-muted line-through")}>{goal.title}</h3>
+        <div className="min-w-0 flex-1 basis-full break-words sm:basis-0">
+          <h2 className={cn("font-medium", goal.status !== "active" && "text-text-muted line-through")}>{goal.title}</h2>
           {goal.targetDate && <p className={cn("text-xs", dueClass(goal.targetDate, today))}>Target {goal.targetDate}</p>}
         </div>
+        <div className="touch-targets flex items-center gap-2">
         <select
           aria-label={`Status of "${goal.title}"`}
           value={goal.status}
@@ -31,14 +43,16 @@ export function GoalCard({ goal, tasks, today }: { goal: GoalWithProgress; tasks
           <option value="done">Done</option>
           <option value="dropped">Dropped</option>
         </select>
-        <GoalForm goal={goal} />
+        <GoalForm goal={goal} today={today} />
         <Button
           size="sm"
           variant="ghost"
+          aria-label={`Delete goal "${goal.title}"`}
           onClick={() => confirm(`Delete goal "${goal.title}"? Its tasks are kept.`) && start(() => deleteGoalAction(goal.id))}
         >
           Delete
         </Button>
+        </div>
       </header>
 
       {goal.description && <p className="text-sm text-text-muted">{goal.description}</p>}
@@ -64,9 +78,13 @@ export function GoalCard({ goal, tasks, today }: { goal: GoalWithProgress; tasks
             min={0}
             max={100}
             step={5}
-            defaultValue={goal.progress}
-            onPointerUp={(e) => start(() => updateGoalAction(goal.id, { progressManual: Number(e.currentTarget.value) }))}
-            onKeyUp={(e) => start(() => updateGoalAction(goal.id, { progressManual: Number(e.currentTarget.value) }))}
+            value={slider}
+            aria-label={`Set progress of "${goal.title}" manually`}
+            onChange={(e) => setSlider(Number(e.currentTarget.value))}
+            // Save only a real change: the keyup of the Tab that focuses the slider, or a click
+            // that doesn't move it, must not freeze automatic progress into a manual value.
+            onPointerUp={(e) => commitSlider(Number(e.currentTarget.value))}
+            onKeyUp={(e) => commitSlider(Number(e.currentTarget.value))}
             className="flex-1 accent-[var(--cc-accent)]"
           />
         </label>
@@ -76,7 +94,11 @@ export function GoalCard({ goal, tasks, today }: { goal: GoalWithProgress; tasks
         {tasks.map((t) => (
           <li key={t.id} className="flex items-center gap-2 text-sm">
             <span className={cn("flex-1 truncate", t.status === "done" && "text-text-muted line-through")}>{t.title}</span>
-            <button className="text-xs text-text-muted hover:text-text" onClick={() => start(() => unlinkTaskAction(t.id))}>
+            <button
+              className="text-xs text-text-muted hover:text-text"
+              aria-label={`Unlink "${t.title}" from this goal`}
+              onClick={() => start(() => unlinkTaskAction(t.id))}
+            >
               Unlink
             </button>
           </li>

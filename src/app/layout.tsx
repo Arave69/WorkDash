@@ -15,9 +15,17 @@ export const metadata: Metadata = {
   description: "Personal work, knowledge and resume dashboard",
 };
 
+// The boot animation plays once per tab session: after the first load (or ~1.5s into it)
+// <html data-booted> switches it off, so moving between pages doesn't replay it.
+const BOOT_ONCE = `(function(){var d=document.documentElement;try{if(sessionStorage.getItem("cc-booted")){d.dataset.booted="";return}sessionStorage.setItem("cc-booted","1")}catch(e){}setTimeout(function(){d.dataset.booted=""},1500)})()`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${shareTechMono.variable} h-full antialiased`}>
+    // suppressHydrationWarning: BOOT_ONCE sets data-booted on <html> before React hydrates
+    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${shareTechMono.variable} h-full antialiased`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: BOOT_ONCE }} />
+      </head>
       <body className="min-h-full bg-bg text-text">{children}</body>
     </html>
   );

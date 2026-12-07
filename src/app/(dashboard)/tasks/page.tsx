@@ -6,6 +6,7 @@ import { QuickAdd } from "@/components/tasks/QuickAdd";
 import { EmailImportDialog } from "@/components/tasks/EmailImportDialog";
 import { TaskList } from "@/components/tasks/TaskList";
 import { cn } from "@/lib/utils";
+import { monthRange, todayKL, weekRange } from "@/lib/dates";
 
 const FILTERS: { key: TaskStatus | "all"; label: string }[] = [
   { key: "all", label: "All" },
@@ -14,9 +15,29 @@ const FILTERS: { key: TaskStatus | "all"; label: string }[] = [
   { key: "done", label: "Done" },
 ];
 
+const PERIODS = [
+  { key: "any", label: "Any time" },
+  { key: "week", label: "This week" },
+  { key: "month", label: "This month" },
+] as const;
+type Period = (typeof PERIODS)[number]["key"];
+
+function href(status: string | undefined, period: Period) {
+  const q = new URLSearchParams();
+  if (status) q.set("status", status);
+  if (period !== "any") q.set("period", period);
+  const s = q.toString();
+  return s ? `/tasks?${s}` : "/tasks";
+}
+
+const linkCls = (active: boolean) => cn("rounded-md px-3 py-1.5 text-sm text-text-muted hover:bg-surface-2", active && "bg-surface-2 text-brand");
+
 export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
-  const raw = (await searchParams).status;
-  const status = FILTERS.find((f) => f.key === raw && f.key !== "all")?.key as TaskStatus | undefined;
+  const params = await searchParams;
+  const status = FILTERS.find((f) => f.key === params.status && f.key !== "all")?.key as TaskStatus | undefined;
+  const period: Period = PERIODS.find((p) => p.key === params.period)?.key ?? "any";
+  const today = todayKL();
+  const range = period === "week" ? weekRange(today) : period === "month" ? monthRange(today) : undefined;
   const db = getDb();
   const { goals, planItems } = linkOptions(db);
 
@@ -26,27 +47,37 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
         <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Tasks</h1>
         <div className="flex items-start gap-2">
           <div className="flex-1">
-            <QuickAdd scheduleToday={false} placeholder="Add to backlog… (end with ~30m to estimate)" />
+            {/* A quick-added task is "to do" with no date: these filters don't show it. */}
+            <QuickAdd scheduleToday={false} hiddenByFilter={(status != null && status !== "todo") || period !== "any"} />
           </div>
           <EmailImportDialog />
         </div>
-        <nav aria-label="Filter by status" className="flex gap-1">
-          {FILTERS.map((f) => {
-            const active = (status ?? "all") === f.key;
-            return (
-              <Link
-                key={f.key}
-                href={f.key === "all" ? "/tasks" : `/tasks?status=${f.key}`}
-                aria-current={active ? "page" : undefined}
-                className={cn("rounded-md px-3 py-1.5 text-sm text-text-muted hover:bg-surface-2", active && "bg-surface-2 text-brand")}
-              >
-                {f.label}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <nav aria-label="Filter by status" className="flex flex-wrap gap-1">
+            {FILTERS.map((f) => {
+              const active = (status ?? "all") === f.key;
+              return (
+                <Link key={f.key} href={href(f.key === "all" ? undefined : f.key, period)} aria-current={active ? "page" : undefined} className={linkCls(active)}>
+                  {f.label}
+                </Link>
+              );
+            })}
+          </nav>
+          <nav aria-label="Filter by period" className="flex flex-wrap gap-1">
+            {PERIODS.map((p) => (
+              <Link key={p.key} href={href(status, p.key)} aria-current={period === p.key ? "page" : undefined} className={linkCls(period === p.key)}>
+                {p.label}
               </Link>
-            );
-          })}
-        </nav>
+            ))}
+          </nav>
+        </div>
+        {range && (
+          <p className="text-xs text-text-muted">
+            Scheduled or due {range[0]} to {range[1]}
+          </p>
+        )}
       </div>
-      <TaskList tasks={listTasks(db, { status })} goals={goals} planItems={planItems} showSchedule />
+      <TaskList tasks={listTasks(db, { status, range })} goals={goals} planItems={planItems} showSchedule />
     </div>
   );
 }

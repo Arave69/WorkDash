@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, gte, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
 import { tasks, type Task } from "@/server/db/schema";
 import { addDays } from "@/lib/dates";
@@ -95,10 +95,25 @@ export function listTasksForDay(db: Db, date: string): Task[] {
     .all();
 }
 
-export function listTasks(db: Db, filter: { status?: TaskStatus; goalId?: string } = {}): Task[] {
+/** Not-done tasks scheduled before `date`, oldest first: work to carry over. */
+export function listUnfinishedBefore(db: Db, date: string): Task[] {
+  return db
+    .select()
+    .from(tasks)
+    .where(and(lt(tasks.scheduledFor, date), ne(tasks.status, "done")))
+    .orderBy(asc(tasks.scheduledFor), asc(tasks.priority), asc(tasks.createdAt))
+    .all();
+}
+
+/** `range` keeps tasks scheduled or due within [from, to] (YYYY-MM-DD, inclusive). */
+export function listTasks(db: Db, filter: { status?: TaskStatus; goalId?: string; range?: [string, string] } = {}): Task[] {
   const where: SQL[] = [];
   if (filter.status) where.push(eq(tasks.status, filter.status));
   if (filter.goalId) where.push(eq(tasks.goalId, filter.goalId));
+  if (filter.range) {
+    const [from, to] = filter.range;
+    where.push(or(between(tasks.scheduledFor, from, to), between(tasks.dueDate, from, to))!);
+  }
   return db
     .select()
     .from(tasks)

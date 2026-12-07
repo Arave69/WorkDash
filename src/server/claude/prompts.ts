@@ -3,7 +3,7 @@ import { RESEARCH_TYPES, type ClaudeMode, type SuggestionType } from "./protocol
 const PAYLOADS: Record<SuggestionType, string> = {
   "task.create": `{ "title": string, "priority"?: 1|2|3 (1 = high), "scheduledFor"?: "YYYY-MM-DD", "estimateMin"?: number, "goalId"?: id, "planItemId"?: id }`,
   "task.update": `{ "id": task id, and at least one of "priority": 1|2|3, "status": "todo"|"in_progress"|"done", "scheduledFor": "YYYY-MM-DD", "estimateMin": number }`,
-  "goal.create": `{ "title": string, "description"?: string, "horizon": "short"|"long", "targetDate"?: "YYYY-MM-DD" }`,
+  "goal.create": `{ "title": string, "description"?: string, "horizon": "weekly"|"monthly"|"short"|"long", "targetDate"?: "YYYY-MM-DD" }`,
   "goal.breakdown": `{ "goalId": existing goal id, "tasks": [ { "title": string, "estimateMin"?: number, "priority"?: 1|2|3 } ] (1–10 tasks) }`,
   "plan_item.create": `{ "kind": "skill"|"certification"|"project"|"achievement", "title": string, "description"?: string, "targetDate"?: "YYYY-MM-DD", "url"?: "https://..." }`,
   "plan_item.update": `{ "id": plan item id, and at least one of "status": "planned"|"in_progress"|"done", "targetDate": "YYYY-MM-DD" }`,

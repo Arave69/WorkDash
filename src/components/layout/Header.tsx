@@ -18,9 +18,7 @@ export function Header() {
         <p className="font-hud text-xs tracking-[0.14em] text-text-muted uppercase">{label}</p>
         <StatusPill />
       </div>
-      <div aria-hidden className="relative mx-4 hidden h-px flex-1 overflow-hidden bg-border md:block">
-        <div className="animate-sweep absolute inset-y-0 w-[30%] bg-gradient-to-r from-transparent via-brand to-transparent" />
-      </div>
+      <div aria-hidden className="mx-4 hidden h-px flex-1 bg-border md:block" />
       <div className="flex items-center gap-2">
         <ChatButton />
         <form action={lockAction}>

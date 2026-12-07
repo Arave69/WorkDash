@@ -1,5 +1,6 @@
 import { index, integer, sqliteTable, text, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { ulid } from "ulid";
+import { HORIZONS } from "../../lib/horizons"; // relative: drizzle-kit loads this file without the @/ alias
 
 export const newId = () => ulid();
 
@@ -9,11 +10,14 @@ const timestamps = {
   updatedAt: integer("updated_at").notNull().$defaultFn(() => Date.now()).$onUpdateFn(() => Date.now()),
 };
 
+// Plain text column (no CHECK), so new horizons need no migration.
+export { HORIZONS };
+
 export const goals = sqliteTable("goals", {
   id: id(),
   title: text("title").notNull(),
   description: text("description"),
-  horizon: text("horizon", { enum: ["short", "long"] }).notNull(),
+  horizon: text("horizon", { enum: HORIZONS }).notNull(),
   targetDate: text("target_date"),
   status: text("status", { enum: ["active", "done", "dropped"] }).notNull().default("active"),
   progressManual: integer("progress_manual"),

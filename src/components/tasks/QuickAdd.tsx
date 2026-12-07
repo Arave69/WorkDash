@@ -1,39 +1,105 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useEffect, useId, useState, useTransition } from "react";
 import { Input } from "@/components/ui/input";
 import { quickAddAction } from "@/server/tasks/actions";
+import { parseQuickAdd } from "@/server/tasks/quickAdd";
+import { fmtMin } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
-export function QuickAdd({ scheduleToday, goalId, placeholder }: { scheduleToday: boolean; goalId?: string; placeholder?: string }) {
+function estimateOf(text: string): number | null {
+  try {
+    return parseQuickAdd(text).estimateMin;
+  } catch {
+    return null;
+  }
+}
+
+export function QuickAdd({
+  scheduleToday,
+  goalId,
+  placeholder,
+  hiddenByFilter,
+}: {
+  scheduleToday: boolean;
+  goalId?: string;
+  placeholder?: string;
+  /** The page's current filter would hide a new task: say so after adding. */
+  hiddenByFilter?: boolean;
+}) {
+  const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const ref = useRef<HTMLInputElement>(null);
+  const hintId = useId();
+  const where = goalId ? "this goal" : scheduleToday ? "today" : "the backlog";
+  const est = estimateOf(text);
+
+  useEffect(() => {
+    if (!added) return;
+    const t = setTimeout(() => setAdded(null), 5000);
+    return () => clearTimeout(t);
+  }, [added]);
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        const text = ref.current?.value ?? "";
         start(async () => {
           const err = await quickAddAction(text, scheduleToday, goalId);
           setError(err);
-          if (!err && ref.current) ref.current.value = "";
+          if (!err) {
+            setAdded(parseQuickAdd(text).title);
+            setText("");
+          }
         });
       }}
       className="space-y-1"
     >
-      <Input
-        ref={ref}
-        aria-label="Quick add task"
-        placeholder={placeholder ?? "Add a task… (end with ~30m to estimate)"}
-        disabled={pending}
-        className="h-10"
-      />
+      <div className="relative">
+        <Input
+          aria-label="Quick add task"
+          aria-describedby={hintId}
+          placeholder={placeholder ?? "Add a task…"}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setAdded(null);
+          }}
+          disabled={pending}
+          className={cn("h-10", est != null && "pr-24")}
+        />
+        {est != null && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-hud text-xs uppercase tracking-widest text-brand">
+            est {fmtMin(est)}
+          </span>
+        )}
+      </div>
+      {/* In goal cards the hint shows only while typing, to keep each card quiet. */}
+      <p id={hintId} className={cn("text-xs text-text-muted", goalId && !text && "sr-only")}>
+        Adds to {where}. End with ~30m or ~1h30m to set an estimate.
+      </p>
       {error && (
         <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}
+      <p role="status" className="text-xs text-success">
+        {added && (
+          <>
+            Added “{added}” to {where}.
+            {hiddenByFilter && (
+              <>
+                {" "}The current filter hides it.{" "}
+                <Link href="/tasks" className="text-brand underline underline-offset-2">
+                  Show all tasks
+                </Link>
+              </>
+            )}
+          </>
+        )}
+      </p>
     </form>
   );
 }
