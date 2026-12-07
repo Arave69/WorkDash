@@ -1,4 +1,6 @@
+import { BriefcaseIcon, FileTextIcon, PencilLineIcon, SproutIcon } from "lucide-react";
 import { getDb } from "@/server/db/client";
+import { PageTitle } from "@/components/ui/page-title";
 import { listPlanItems } from "@/server/growth/service";
 import { getProfile, listBullets, listEducation, listExperiences, resumeAsText } from "@/server/resume/service";
 import { ImportResume } from "@/components/resume/ImportResume";
@@ -19,7 +21,9 @@ export default function ResumePage() {
   return (
     <div className="max-w-4xl space-y-6">
       <div className="hud-strip flex flex-wrap items-center gap-2 p-3">
-        <h1 className="flex-1 font-hud text-xl uppercase tracking-[0.14em]">Resume</h1>
+        <PageTitle icon={FileTextIcon} className="flex-1">
+          Resume
+        </PageTitle>
         <ImportResume />
         <CopyResume text={resumeAsText(db)} />
       </div>
@@ -29,6 +33,7 @@ export default function ResumePage() {
       <section aria-labelledby="exp" className="space-y-3">
         <div className="hud-strip flex items-center justify-between p-3">
           <h2 id="exp" className="hud-title">
+            <BriefcaseIcon aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
             Experience
           </h2>
           <AddExperience />
@@ -40,6 +45,7 @@ export default function ResumePage() {
 
       <section aria-labelledby="drafts" className="hud-strip space-y-3 p-4">
         <h2 id="drafts" className="hud-title">
+          <PencilLineIcon aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
           Unassigned drafts
         </h2>
         <div className="rounded-lg border border-dashed border-border p-4">
@@ -51,6 +57,7 @@ export default function ResumePage() {
 
       <section aria-labelledby="from-growth" className="hud-strip space-y-2 p-4">
         <h2 id="from-growth" className="hud-title">
+          <SproutIcon aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
           From Growth (done items)
         </h2>
         <p className="text-sm">

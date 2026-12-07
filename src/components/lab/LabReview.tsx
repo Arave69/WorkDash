@@ -1,5 +1,6 @@
 "use client";
 
+import { ClipboardCheckIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getThreadAction } from "@/server/chat/actions";
@@ -20,7 +21,10 @@ export function LabReview({ threadId, feedbackMd }: { threadId: string | null; f
 
   return (
     <section aria-label="Review" className="space-y-3 hud-panel p-4 text-sm">
-      <h2 className="hud-title">Review</h2>
+      <h2 className="hud-title">
+        <ClipboardCheckIcon aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
+        Review
+      </h2>
       <Prose text={feedbackMd} clickable={false} />
       {last?.cards.map((c) => (
         <ApprovalCard

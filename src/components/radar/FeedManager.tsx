@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { RssFeed } from "@/server/db/schema";
+import { RssIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { addFeedAction, deleteFeedAction, setFeedEnabledAction } from "@/server/radar/actions";
@@ -21,7 +22,10 @@ export function FeedManager({ feeds }: { feeds: RssFeed[] }) {
 
   return (
     <section aria-label="RSS feeds" className="space-y-2 hud-panel p-4">
-      <h2 className="hud-title">RSS feeds</h2>
+      <h2 className="hud-title">
+        <RssIcon aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
+        RSS feeds
+      </h2>
       {feeds.map((f) => (
         <div key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
           <span className="min-w-0 flex-1 break-all">

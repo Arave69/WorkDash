@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import type { PlanItem } from "@/server/db/schema";
 import type { Option } from "@/components/tasks/TaskEditDialog";
+import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,7 @@ export function PlanItemForm({ kind, item, goals }: { kind: PlanItem["kind"]; it
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm" variant={item ? "ghost" : "default"}>
+          {!item && <PlusIcon aria-hidden="true" />}
           {item ? "Edit" : `New ${KIND_LABEL[kind].toLowerCase()}`}
         </Button>
       </DialogTrigger>

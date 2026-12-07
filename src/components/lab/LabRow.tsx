@@ -4,12 +4,12 @@ import { useTransition } from "react";
 import Link from "next/link";
 import type { Lab } from "@/server/db/schema";
 import { deleteLabAction } from "@/server/lab/actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SCENARIO_LABEL } from "./LabForm";
 
-const STATUS_VARIANT = { active: "secondary", submitted: "outline", reviewed: "default" } as const;
+/** Pill colour per lab status; the word carries the meaning. */
+export const LAB_STATUS_CLASS = { active: "text-brand", submitted: "text-text", reviewed: "text-success" } as const;
 
 export function LabRow({ lab }: { lab: Pick<Lab, "id" | "title" | "scenarioType" | "cloud" | "difficulty" | "status"> }) {
   const [pending, start] = useTransition();
@@ -23,7 +23,7 @@ export function LabRow({ lab }: { lab: Pick<Lab, "id" | "title" | "scenarioType"
           {SCENARIO_LABEL[lab.scenarioType]} · {lab.cloud} · {lab.difficulty}
         </p>
       </div>
-      <Badge variant={STATUS_VARIANT[lab.status]}>{lab.status}</Badge>
+      <span className={cn("hud-pill", LAB_STATUS_CLASS[lab.status])}>{lab.status}</span>
       <Button
         size="sm"
         variant="ghost"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // Clipboard API needs a focused page; fall back to a hidden textarea + execCommand.
@@ -33,6 +34,7 @@ export function CopyResume({ text }: { text: string }) {
         setTimeout(() => setState("idle"), 2500);
       }}
     >
+      {state === "copied" ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
       {state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "Copy as text"}
     </Button>
   );

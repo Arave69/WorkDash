@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { RefreshCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function RefreshButton() {
@@ -37,7 +38,7 @@ export function RefreshButton() {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button onClick={go} disabled={busy}>
-        {busy && <span aria-hidden className="mr-2 inline-block size-3 animate-spin rounded-full border-2 border-current border-t-transparent" />}
+        <RefreshCwIcon aria-hidden="true" className={busy ? "animate-spin" : undefined} />
         {busy ? "Refreshing…" : "Refresh Briefing"}
       </Button>
       {busy && (
