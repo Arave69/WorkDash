@@ -26,6 +26,15 @@ describe("buildArgs", () => {
     expect(buildArgs({ mode: "advice", systemPromptFile: "f", resumeId: null })).not.toContain("--resume");
     expect(val(buildArgs({ mode: "advice", systemPromptFile: "f", resumeId: "s9" }), "--resume")).toBe("s9");
   });
+  it("passes --model and --effort only when chosen", () => {
+    const plain = buildArgs({ mode: "advice", systemPromptFile: "f" });
+    expect(plain).not.toContain("--model");
+    expect(plain).not.toContain("--effort");
+    const a = buildArgs({ mode: "advice", systemPromptFile: "f", model: "sonnet", effort: "high" });
+    expect(val(a, "--model")).toBe("sonnet");
+    expect(val(a, "--effort")).toBe("high");
+    expect(val(a, "--tools")).toBe("");
+  });
 });
 
 describe("parseStreamLine", () => {
@@ -40,6 +49,14 @@ describe("parseStreamLine", () => {
   it("reads an error result", () => {
     const l = JSON.stringify({ type: "result", is_error: true, session_id: "s1", result: "Not logged in" });
     expect(parseStreamLine(l)).toMatchObject({ isError: true, error: "Not logged in" });
+  });
+  it("reads plan limits as percent", () => {
+    const l = JSON.stringify({
+      type: "rate_limit_event",
+      rate_limit_info: { unifiedWindows: { five_hour: { utilization: 0.42, resetsAt: 100 }, seven_day: { utilization: 0.06, resetsAt: 200 } } },
+    });
+    expect(parseStreamLine(l)).toEqual({ type: "usage", limits: { fiveHour: { pct: 42, resetsAt: 100 }, sevenDay: { pct: 6, resetsAt: 200 } } });
+    expect(parseStreamLine('{"type":"rate_limit_event","rate_limit_info":{}}')).toBeNull();
   });
   it("ignores junk", () => {
     expect(parseStreamLine("not json")).toBeNull();

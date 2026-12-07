@@ -1,7 +1,7 @@
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
 import { chatMessages, chatThreads, suggestions, type ChatMessage, type ChatThread, type SuggestionRow } from "@/server/db/schema";
-import { runClaude, type StreamEvent } from "@/server/claude/run";
+import { runClaude, type RunChoice, type StreamEvent } from "@/server/claude/run";
 import { extractSuggestions, type ClaudeMode } from "@/server/claude/protocol";
 import { buildContext } from "@/server/claude/context";
 import { systemPrompt } from "@/server/claude/prompts";
@@ -26,7 +26,7 @@ export function deleteThread(db: Db, id: string): void {
 
 export async function sendMessage(
   db: Db,
-  opts: {
+  opts: RunChoice & {
     threadId: string;
     mode: ClaudeMode;
     text: string;
@@ -52,6 +52,8 @@ export async function sendMessage(
       systemPrompt: systemPrompt(mode, mode === "advice" ? buildContext(db, opts.today) : null),
       prompt: text,
       resumeId,
+      model: opts.model,
+      effort: opts.effort,
       signal: opts.signal,
       onEvent: opts.onEvent,
     });
