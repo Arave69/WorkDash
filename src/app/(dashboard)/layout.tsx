@@ -4,6 +4,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { requireSession } from "@/server/auth/require";
 import { ChatProvider } from "@/components/chat/ChatProvider";
 import { ChatPanel } from "@/components/chat/ChatPanel";
+import { PanelSpotlight } from "@/components/layout/PanelSpotlight";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   await connection(); // always render per request: data lives in local SQLite
@@ -17,6 +18,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <main className="flex-1 p-4 md:p-6">{children}</main>
         </div>
         <ChatPanel />
+        <PanelSpotlight />
       </div>
     </ChatProvider>
   );

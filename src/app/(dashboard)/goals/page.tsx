@@ -31,7 +31,7 @@ export default async function GoalsPage({ searchParams }: PageProps<"/goals">) {
               key={h}
               href={`/goals?horizon=${h}`}
               aria-current={horizon === h ? "page" : undefined}
-              className={cn("rounded-md px-3 py-1.5 text-sm text-text-muted hover:bg-surface-2", horizon === h && "bg-surface-2 text-brand")}
+              className={cn("relative rounded-md px-3 py-1.5 text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text after:absolute after:inset-x-3 after:bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-brand after:transition-transform after:duration-300", horizon === h && "bg-surface-2 text-brand after:scale-x-100 hover:text-brand")}
             >
               {HORIZON_LABEL[h]}
               <span className="ml-1.5 tabular-nums text-text-muted">{count(h)}</span>

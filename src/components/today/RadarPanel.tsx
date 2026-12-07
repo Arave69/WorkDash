@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RadarIcon } from "lucide-react";
 import type { RadarItem } from "@/server/db/schema";
 import { HudPanel } from "@/components/ui/hud-panel";
 
@@ -9,6 +10,7 @@ export function RadarPanel({ items, briefingAt, index, className }: { items: Rad
   return (
     <HudPanel
       title="Radar"
+      icon={RadarIcon}
       tag={`${items.length} NEW`}
       index={index}
       className={className}

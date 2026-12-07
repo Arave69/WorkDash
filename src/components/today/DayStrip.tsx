@@ -30,7 +30,11 @@ export function DayStrip({ done, total, completionPct, estimateMin, actualMin }:
               aria-valuemin={0}
               aria-valuemax={100}
             >
-              <div className={cn("h-1.5 rounded-full", complete ? "bg-success" : "bg-brand")} style={{ width: `${completionPct}%` }} />
+              {/* scaleX, not width: the fill glides when a task is ticked off without re-laying out the strip */}
+              <div
+                className={cn("h-1.5 w-full origin-left rounded-full transition-transform duration-500 ease-out", complete ? "bg-success" : "bg-brand shadow-glow")}
+                style={{ transform: `scaleX(${completionPct / 100})` }}
+              />
             </div>
             <span className={cn("font-hud text-xs uppercase tracking-widest tabular-nums", complete ? "text-success" : "text-text-muted")}>
               {complete ? "Day complete" : `${completionPct}%`}

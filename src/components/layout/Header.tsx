@@ -1,4 +1,5 @@
 import { lockAction } from "@/app/login/actions";
+import { LockIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { todayKL } from "@/lib/dates";
 import { ChatButton } from "@/components/chat/ChatButton";
@@ -25,6 +26,7 @@ export function Header() {
         <ChatButton />
         <form action={lockAction}>
           <Button variant="ghost" size="sm" type="submit">
+            <LockIcon aria-hidden="true" />
             Lock
           </Button>
         </form>

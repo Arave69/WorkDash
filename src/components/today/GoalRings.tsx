@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TargetIcon } from "lucide-react";
 import type { GoalWithProgress } from "@/server/goals/service";
 import { dueClass } from "@/lib/due";
 import { HudPanel } from "@/components/ui/hud-panel";
@@ -8,6 +9,7 @@ export function GoalRings({ goals, today, index, className }: { goals: GoalWithP
   return (
     <HudPanel
       title="Goals"
+      icon={TargetIcon}
       index={index}
       className={className}
       action={
