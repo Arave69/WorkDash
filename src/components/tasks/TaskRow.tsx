@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { EllipsisIcon } from "lucide-react";
+import { EllipsisIcon, PlayIcon, SquareIcon } from "lucide-react";
 import type { Task } from "@/server/db/schema";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -67,7 +67,7 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm break-words sm:truncate", done && "text-text-muted line-through")}>{task.title}</p>
         <p className="text-xs text-text-muted">
-          {PRIORITY[task.priority as 1 | 2 | 3]}
+          {task.priority === 1 ? <span className="hud-pill text-brand shadow-glow">High</span> : PRIORITY[task.priority as 2 | 3]}
           {task.estimateMin != null && ` · est ${fmtMin(task.estimateMin)}`}
           {task.actualMin > 0 && ` · actual ${fmtMin(task.actualMin)}`}
           {task.status === "in_progress" && " · in progress"}
@@ -82,10 +82,17 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
         </p>
       </div>
       <div className="touch-targets flex shrink-0 items-center gap-1">
-        {running && <Elapsed since={task.timerStartedAt!} />}
+        {running && (
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="animate-ping-dot size-1.5 rounded-full bg-success" />
+            <Elapsed since={task.timerStartedAt!} />
+          </span>
+        )}
         {!done && (
           <Button size="sm" variant="ghost" onClick={() => start(() => (running ? stopTimerAction(task.id) : startTimerAction(task.id)))}>
-            {running ? "Stop" : "Start"}
+            {running ? <SquareIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
+            {/* Phones show the icon only; the word stays for screen readers. */}
+            <span className="max-sm:sr-only">{running ? "Stop" : "Start"}</span>
           </Button>
         )}
         {/* Not modal: the Edit item opens a dialog, and a modal menu would leave the page inert. */}

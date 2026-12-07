@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import type { Goal } from "@/server/db/schema";
 import type { GoalWithProgress } from "@/server/goals/service";
+import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -127,6 +128,7 @@ export function GoalForm({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm" variant={goal ? "ghost" : "default"} aria-label={goal ? `Edit goal "${goal.title}"` : undefined}>
+          {!goal && <PlusIcon aria-hidden="true" />}
           {goal ? "Edit" : "New goal"}
         </Button>
       </DialogTrigger>

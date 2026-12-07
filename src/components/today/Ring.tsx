@@ -25,7 +25,7 @@ export function Ring({ pct, size, stroke, label }: { pct: number; size: number; 
           fill="none"
           strokeWidth={stroke}
           strokeLinecap="square"
-          className="animate-draw stroke-brand"
+          className="animate-draw stroke-brand transition-[stroke-dashoffset] duration-700 ease-out"
           style={arcStyle}
         />
       </svg>

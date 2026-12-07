@@ -1,4 +1,4 @@
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, ListChecksIcon } from "lucide-react";
 import { getDb } from "@/server/db/client";
 import { completionHistory, dailyStats, listTasksForDay, listUnfinishedBefore } from "@/server/tasks/service";
 import { linkOptions } from "@/server/options";
@@ -31,12 +31,12 @@ export default function TodayPage() {
       <div className="@container">
         {/* The day's plan leads; everything else is a supporting column (stacked below it on narrow screens). */}
         <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] @4xl:items-start">
-          <HudPanel title="Today's tasks" index={0} className="min-w-0">
+          <HudPanel title="Today's tasks" icon={ListChecksIcon} index={0} className="min-w-0">
             <div className="space-y-4">
               <QuickAdd scheduleToday />
               <TaskList tasks={listTasksForDay(db, today)} goals={goals} planItems={planItems} empty="Nothing planned yet. Add your first task above." />
               {earlier.length > 0 && (
-                <details open={earlier.length <= 5} className="group border-t border-border pt-4">
+                <details open={earlier.length <= 5} className="hud-details group border-t border-border pt-4">
                   <summary className="mb-3 flex cursor-pointer list-none items-center gap-2 font-hud text-xs uppercase tracking-widest text-warning">
                     <ChevronRightIcon aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
                     Unfinished from earlier days · {earlier.length}
@@ -47,10 +47,10 @@ export default function TodayPage() {
             </div>
           </HudPanel>
           <div className="grid min-w-0 gap-4 @xl:grid-cols-2 @4xl:grid-cols-1">
-            <GoalRings goals={listGoals(db, { status: "active" }).slice(0, 3)} today={today} index={1} className="min-w-0" />
-            <HistoryPanel history={completionHistory(db, today)} index={2} className="min-w-0" />
-            <RadarPanel items={listRadar(db, { status: "new" })} briefingAt={latestBriefing(db)?.createdAt ?? null} index={3} className="min-w-0" />
-            <PracticePanel lab={labCounts(listLabs(db))} growth={growthCounts(listPlanItems(db))} bullets={countBullets(db)} index={4} className="min-w-0" />
+            <GoalRings goals={listGoals(db, { status: "active" }).slice(0, 3)} today={today} index={1} className="hud-lift min-w-0" />
+            <HistoryPanel history={completionHistory(db, today)} index={2} className="hud-lift min-w-0" />
+            <RadarPanel items={listRadar(db, { status: "new" })} briefingAt={latestBriefing(db)?.createdAt ?? null} index={3} className="hud-lift min-w-0" />
+            <PracticePanel lab={labCounts(listLabs(db))} growth={growthCounts(listPlanItems(db))} bullets={countBullets(db)} index={4} className="hud-lift min-w-0" />
           </div>
         </div>
       </div>

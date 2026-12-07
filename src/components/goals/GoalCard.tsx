@@ -62,14 +62,13 @@ export function GoalCard({ goal, tasks, today }: { goal: GoalWithProgress; tasks
   }
 
   return (
-    <article className="space-y-3 hud-panel p-4">
+    <article className="hud-panel hud-lift space-y-3 p-4">
       <header className="flex items-start gap-2">
         <div className="min-w-0 flex-1 break-words">
           <h2 className={cn("font-medium", !active && "text-text-muted line-through")}>{goal.title}</h2>
           {(!active || goal.targetDate) && (
-            <p className="text-xs text-text-muted">
-              {!active && STATUS_LABEL[goal.status as "done" | "dropped"]}
-              {!active && goal.targetDate && " · "}
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-muted">
+              {!active && <span className={cn("hud-pill", goal.status === "done" ? "text-success" : "text-text-muted")}>{STATUS_LABEL[goal.status as "done" | "dropped"]}</span>}
               {goal.targetDate && <span className={active ? dueClass(goal.targetDate, today) : ""}>Target {goal.targetDate}</span>}
             </p>
           )}
@@ -86,7 +85,7 @@ export function GoalCard({ goal, tasks, today }: { goal: GoalWithProgress; tasks
           {goal.progress}% · {manual ? "set by hand" : `${goal.doneCount} of ${goal.taskCount} tasks done`}
         </p>
         <div className="h-2 rounded-full bg-surface-2" role="progressbar" aria-valuenow={goal.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`${goal.title} progress`}>
-          <div className="h-2 rounded-full bg-brand" style={{ width: `${goal.progress}%` }} />
+          <div className="h-2 w-full origin-left rounded-full bg-brand transition-transform duration-500 ease-out" style={{ transform: `scaleX(${goal.progress / 100})` }} />
         </div>
       </div>
 
