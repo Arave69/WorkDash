@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import type { Task } from "@/server/db/schema";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,8 +16,20 @@ const str = (v: FormDataEntryValue | null) => (v === null || v === "" ? null : S
 
 const selectCls = "h-9 w-full rounded-md border border-input bg-surface-2 px-2 text-sm";
 
-export function TaskEditDialog({ task, goals, planItems }: { task: Task; goals: Option[]; planItems: Option[] }) {
-  const [open, setOpen] = useState(false);
+/** Opened from the task row's actions menu, so the row owns `open`. */
+export function TaskEditDialog({
+  task,
+  goals,
+  planItems,
+  open,
+  onOpenChange: setOpen,
+}: {
+  task: Task;
+  goals: Option[];
+  planItems: Option[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -45,11 +57,6 @@ export function TaskEditDialog({ task, goals, planItems }: { task: Task; goals: 
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="ghost" aria-label={`Edit "${task.title}"`}>
-          Edit
-        </Button>
-      </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit task</DialogTitle>
