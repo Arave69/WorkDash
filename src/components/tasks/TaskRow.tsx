@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { EllipsisIcon } from "lucide-react";
 import type { Task } from "@/server/db/schema";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useUndoable } from "@/lib/useUndoable";
 import { deleteTaskAction, setTaskStatusAction, startTimerAction, stopTimerAction, updateTaskAction } from "@/server/tasks/actions";
 import { todayKL } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -27,21 +30,40 @@ function Elapsed({ since }: { since: number }) {
   );
 }
 
+const rowCls = "flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2 backdrop-blur-md";
+
 export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; goals: Option[]; planItems: Option[]; showSchedule?: boolean }) {
   const [pending, start] = useTransition();
+  const [editing, setEditing] = useState(false);
+  const removal = useUndoable(() => deleteTaskAction(task.id));
   const done = task.status === "done";
   const running = task.timerStartedAt != null;
   const today = todayKL();
 
+  if (removal.state !== "idle") {
+    return (
+      <li className={cn(rowCls, "text-sm text-text-muted")}>
+        <span role="status" className="min-w-0 flex-1 truncate">
+          Deleted &ldquo;{task.title}&rdquo;.
+        </span>
+        {removal.state === "armed" && (
+          <Button size="sm" variant="ghost" autoFocus aria-label={`Undo delete of "${task.title}"`} onClick={removal.undo}>
+            Undo
+          </Button>
+        )}
+      </li>
+    );
+  }
+
   return (
-    // Narrow screens: title takes the row, actions wrap to a line under it. From sm up: one row.
-    <li className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-surface px-3 py-2 backdrop-blur-md", pending && "opacity-60")}>
+    // Checkbox, title, then the one frequent action (Start/Stop); the rest sit in the "…" menu.
+    <li className={cn(rowCls, pending && "opacity-60")}>
       <Checkbox
         checked={done}
         aria-label={done ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
         onCheckedChange={(v) => start(() => setTaskStatusAction(task.id, v ? "done" : "todo"))}
       />
-      <div className="min-w-0 flex-1 basis-[calc(100%-1.75rem)] sm:basis-0">
+      <div className="min-w-0 flex-1">
         <p className={cn("text-sm break-words sm:truncate", done && "text-text-muted line-through")}>{task.title}</p>
         <p className="text-xs text-text-muted">
           {PRIORITY[task.priority as 1 | 2 | 3]}
@@ -58,27 +80,32 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
           )}
         </p>
       </div>
-      <div className="touch-targets flex w-full flex-wrap items-center gap-1 pl-5 sm:w-auto sm:pl-0">
-      {running && <Elapsed since={task.timerStartedAt!} />}
-      {!done && (
-        <Button size="sm" variant="ghost" onClick={() => start(() => (running ? stopTimerAction(task.id) : startTimerAction(task.id)))}>
-          {running ? "Stop" : "Start"}
-        </Button>
-      )}
-      {showSchedule && !done && task.scheduledFor !== today && (
-        <Button size="sm" variant="ghost" onClick={() => start(() => updateTaskAction(task.id, { scheduledFor: today }))}>
-          Today
-        </Button>
-      )}
-      <TaskEditDialog task={task} goals={goals} planItems={planItems} />
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-label={`Delete "${task.title}"`}
-        onClick={() => confirm(`Delete "${task.title}"?`) && start(() => deleteTaskAction(task.id))}
-      >
-        Delete
-      </Button>
+      <div className="touch-targets flex shrink-0 items-center gap-1">
+        {running && <Elapsed since={task.timerStartedAt!} />}
+        {!done && (
+          <Button size="sm" variant="ghost" onClick={() => start(() => (running ? stopTimerAction(task.id) : startTimerAction(task.id)))}>
+            {running ? "Stop" : "Start"}
+          </Button>
+        )}
+        {/* Not modal: the Edit item opens a dialog, and a modal menu would leave the page inert. */}
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button autoFocus={removal.restored} size="icon-sm" variant="ghost" aria-label={`More actions for "${task.title}"`}>
+              <EllipsisIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto">
+            {showSchedule && !done && task.scheduledFor !== today && (
+              <DropdownMenuItem onSelect={() => start(() => updateTaskAction(task.id, { scheduledFor: today }))}>Move to today</DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={() => setEditing(true)}>Edit…</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={removal.arm}>
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <TaskEditDialog task={task} goals={goals} planItems={planItems} open={editing} onOpenChange={setEditing} />
       </div>
     </li>
   );

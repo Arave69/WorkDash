@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { Goal } from "@/server/db/schema";
+import type { GoalWithProgress } from "@/server/goals/service";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -47,8 +48,53 @@ function HorizonFields({ goal, defaultHorizon, today }: { goal?: Goal; defaultHo
   );
 }
 
-/** Create a goal (no `goal`) or edit one. */
-export function GoalForm({ goal, defaultHorizon = "short", today }: { goal?: Goal; defaultHorizon?: Goal["horizon"]; today: string }) {
+/** Edit only. Progress follows linked tasks unless the owner sets it by hand. */
+function ProgressField({ goal }: { goal: GoalWithProgress }) {
+  const [manual, setManual] = useState(goal.progressManual != null);
+  const [value, setValue] = useState(goal.progress);
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-xs text-text-muted">Progress</legend>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="radio" name="progressMode" value="tasks" checked={!manual} onChange={() => setManual(false)} className="accent-[var(--cc-accent)]" />
+        From linked tasks ({goal.doneCount} of {goal.taskCount} done)
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="radio" name="progressMode" value="manual" checked={manual} onChange={() => setManual(true)} className="accent-[var(--cc-accent)]" />
+        Set by hand
+      </label>
+      {manual && (
+        <div className="flex items-center gap-3 pl-6">
+          <input
+            type="range"
+            name="progressManual"
+            min={0}
+            max={100}
+            step={5}
+            value={value}
+            aria-label="Progress set by hand"
+            onChange={(e) => setValue(Number(e.currentTarget.value))}
+            className="flex-1 accent-[var(--cc-accent)]"
+          />
+          <span className="w-10 text-right text-sm tabular-nums">{value}%</span>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+/** Create a goal (no `goal`) or edit one. Deleting is offered here, not on the card. */
+export function GoalForm({
+  goal,
+  defaultHorizon = "short",
+  today,
+  onDelete,
+}: {
+  goal?: GoalWithProgress;
+  defaultHorizon?: Goal["horizon"];
+  today: string;
+  onDelete?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -62,7 +108,12 @@ export function GoalForm({ goal, defaultHorizon = "short", today }: { goal?: Goa
     };
     start(async () => {
       try {
-        if (goal) await updateGoalAction(goal.id, values);
+        if (goal)
+          await updateGoalAction(goal.id, {
+            ...values,
+            status: form.get("status") as Goal["status"],
+            progressManual: form.get("progressMode") === "manual" ? Number(form.get("progressManual")) : null,
+          });
         else await createGoalAction(values);
         setOpen(false);
         setError(null);
@@ -93,12 +144,38 @@ export function GoalForm({ goal, defaultHorizon = "short", today }: { goal?: Goa
             <Textarea name="description" defaultValue={goal?.description ?? ""} rows={3} />
           </Label>
           <HorizonFields goal={goal} defaultHorizon={defaultHorizon} today={today} />
+          {goal && (
+            <>
+              <Label className="grid gap-1 text-xs text-text-muted">
+                Status
+                <select name="status" defaultValue={goal.status} className={selectCls}>
+                  <option value="active">Active</option>
+                  <option value="done">Done</option>
+                  <option value="dropped">Dropped</option>
+                </select>
+              </Label>
+              <ProgressField goal={goal} />
+            </>
+          )}
           {error && (
             <p role="alert" className="text-xs text-danger">
               {error}
             </p>
           )}
           <DialogFooter>
+            {goal && onDelete && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-danger sm:mr-auto"
+                onClick={() => {
+                  setOpen(false);
+                  onDelete();
+                }}
+              >
+                Delete goal
+              </Button>
+            )}
             <Button type="submit" disabled={pending}>
               Save
             </Button>
