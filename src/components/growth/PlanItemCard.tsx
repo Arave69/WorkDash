@@ -3,7 +3,6 @@
 import { useTransition } from "react";
 import type { PlanItem } from "@/server/db/schema";
 import type { Option } from "@/components/tasks/TaskEditDialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { deletePlanItemAction, updatePlanItemAction } from "@/server/growth/actions";
 import { dueClass } from "@/lib/due";
@@ -13,6 +12,7 @@ import { useChat } from "@/components/chat/ChatProvider";
 import { PlanItemForm } from "./PlanItemForm";
 
 const STATUS_LABEL = { planned: "Planned", in_progress: "In progress", done: "Done" } as const;
+const STATUS_CLASS = { planned: "text-text-muted", in_progress: "text-brand", done: "text-success" } as const;
 
 export function PlanItemCard({ item, goals, today }: { item: PlanItem; goals: Option[]; today: string }) {
   const [pending, start] = useTransition();
@@ -21,12 +21,10 @@ export function PlanItemCard({ item, goals, today }: { item: PlanItem; goals: Op
   const done = item.status === "done";
 
   return (
-    <article className={cn("space-y-2 hud-panel p-4", pending && "opacity-60")}>
+    <article className={cn("hud-panel hud-lift space-y-2 p-4", pending && "opacity-60")}>
       <header className="flex flex-wrap items-start gap-2">
-        <h3 className={cn("min-w-0 flex-1 font-medium", done && "text-text-muted")}>{item.title}</h3>
-        <Badge variant="secondary" className={cn(done && "text-success")}>
-          {STATUS_LABEL[item.status]}
-        </Badge>
+        <h2 className={cn("min-w-0 flex-1 font-medium", done && "text-text-muted")}>{item.title}</h2>
+        <span className={cn("hud-pill", STATUS_CLASS[item.status])}>{STATUS_LABEL[item.status]}</span>
       </header>
       {item.description && <p className="text-sm text-text-muted">{item.description}</p>}
       <p className="space-x-2 text-xs text-text-muted">

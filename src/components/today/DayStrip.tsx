@@ -1,4 +1,6 @@
+import { SunIcon } from "lucide-react";
 import { fmtMin } from "@/lib/format";
+import { PageTitle } from "@/components/ui/page-title";
 import { cn } from "@/lib/utils";
 
 type Stats = { done: number; total: number; completionPct: number; estimateMin: number; actualMin: number };
@@ -9,7 +11,7 @@ export function DayStrip({ done, total, completionPct, estimateMin, actualMin }:
   const over = estimateMin > 0 && actualMin > estimateMin;
   return (
     <div className="hud-strip flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-      <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Today</h1>
+      <PageTitle icon={SunIcon}>Today</PageTitle>
       {total === 0 ? (
         <p className="text-sm text-text-muted">Nothing planned yet. Add a task below.</p>
       ) : (

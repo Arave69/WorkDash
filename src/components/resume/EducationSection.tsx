@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import type { Education } from "@/server/db/schema";
+import { GraduationCapIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deleteEducationAction, saveEducationAction } from "@/server/resume/actions";
 import { EntryDialog, type EntryField } from "./EntryDialog";
@@ -29,6 +30,7 @@ export function EducationSection({ items }: { items: Education[] }) {
     <section aria-labelledby="edu" className={`space-y-3 ${pending ? "opacity-60" : ""}`}>
       <div className="hud-strip flex items-center justify-between p-3">
         <h2 id="edu" className="hud-title">
+          <GraduationCapIcon aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
           Education
         </h2>
         <EntryDialog title="Add education" trigger="Add education" fields={fields()} onSave={save(null)} />

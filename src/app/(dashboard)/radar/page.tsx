@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { NewspaperIcon, RadarIcon } from "lucide-react";
+import { navTabCls } from "@/lib/navTab";
+import { PageTitle } from "@/components/ui/page-title";
 import { getDb } from "@/server/db/client";
 import { rssFeeds } from "@/server/db/schema";
 import { latestBriefing, listRadar } from "@/server/radar/service";
 import { CATEGORIES } from "@/server/radar/schemas";
-import { cn } from "@/lib/utils";
 import { Prose } from "@/components/Prose";
 import { RefreshButton } from "@/components/radar/RefreshButton";
 import { RadarItemRow } from "@/components/radar/RadarItemRow";
@@ -33,11 +35,15 @@ export default async function RadarPage({ searchParams }: PageProps<"/radar">) {
   return (
     <div className="space-y-4">
       <div className="hud-strip flex flex-wrap items-center justify-between gap-2 p-3">
-        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Radar</h1>
+        <PageTitle icon={RadarIcon}>Radar</PageTitle>
         <RefreshButton />
       </div>
       {briefing && (
-        <section aria-label="Latest briefing" className="space-y-2 hud-panel p-4 text-sm">
+        <section aria-labelledby="briefing" className="hud-panel space-y-2 p-4 text-sm">
+          <h2 id="briefing" className="hud-title">
+            <NewspaperIcon aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
+            Latest briefing
+          </h2>
           <Prose text={briefing.contentMd} clickable />
         </section>
       )}
@@ -47,7 +53,7 @@ export default async function RadarPage({ searchParams }: PageProps<"/radar">) {
             key={s.value}
             href={`/radar?status=${s.value}`}
             aria-current={status === s.value ? "page" : undefined}
-            className={cn("rounded-md px-3 py-1.5 text-sm text-text-muted hover:bg-surface-2", status === s.value && "bg-surface-2 text-brand")}
+            className={navTabCls(status === s.value)}
           >
             {s.label}
           </Link>

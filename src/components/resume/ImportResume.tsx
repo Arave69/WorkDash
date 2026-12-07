@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useChat } from "@/components/chat/ChatProvider";
 
@@ -40,6 +41,7 @@ export function ImportResume() {
         onChange={(e) => onFile(e.target.files?.[0])}
       />
       <Button size="sm" variant="outline" disabled={busy} onClick={() => input.current?.click()} title="PDF or DOCX, up to 5 MB">
+        <UploadIcon aria-hidden="true" />
         {busy ? "Reading…" : "Import resume"}
       </Button>
       {error && <span className="text-xs text-danger">{error}</span>}

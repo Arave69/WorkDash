@@ -1,11 +1,13 @@
 import Link from "next/link";
+import { ListChecksIcon } from "lucide-react";
+import { navTabCls } from "@/lib/navTab";
+import { PageTitle } from "@/components/ui/page-title";
 import { getDb } from "@/server/db/client";
 import { listTasks, type TaskStatus } from "@/server/tasks/service";
 import { linkOptions } from "@/server/options";
 import { QuickAdd } from "@/components/tasks/QuickAdd";
 import { EmailImportDialog } from "@/components/tasks/EmailImportDialog";
 import { TaskList } from "@/components/tasks/TaskList";
-import { cn } from "@/lib/utils";
 import { monthRange, todayKL, weekRange } from "@/lib/dates";
 
 const FILTERS: { key: TaskStatus | "all"; label: string }[] = [
@@ -30,12 +32,7 @@ function href(status: string | undefined, period: Period) {
   return s ? `/tasks?${s}` : "/tasks";
 }
 
-// The active filter's underline grows in from the left when the selection changes.
-const linkCls = (active: boolean) =>
-  cn(
-    "relative rounded-md px-3 py-1.5 text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text after:absolute after:inset-x-3 after:bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-brand after:transition-transform after:duration-300",
-    active && "bg-surface-2 text-brand after:scale-x-100 hover:text-brand",
-  );
+const linkCls = navTabCls;
 
 export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
   const params = await searchParams;
@@ -49,7 +46,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
   return (
     <div className="space-y-4">
       <div className="hud-strip space-y-3 p-3">
-        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Tasks</h1>
+        <PageTitle icon={ListChecksIcon}>Tasks</PageTitle>
         <div className="flex items-start gap-2">
           <div className="flex-1">
             {/* A quick-added task is "to do" with no date: these filters don't show it. */}

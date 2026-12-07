@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 // Type-only: a value import would ship drizzle table definitions to the browser.
 import type { CLOUDS, DIFFICULTIES, RUNTIMES, SCENARIO_TYPES } from "@/server/db/schema";
+import { LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -114,7 +115,7 @@ export function LabForm() {
       )}
       <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
         <Button type="submit" disabled={busy}>
-          {busy && <span aria-hidden className="mr-2 inline-block size-3 animate-spin rounded-full border-2 border-current border-t-transparent" />}
+          {busy ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" /> : <PlusIcon aria-hidden="true" />}
           {busy ? "Generating…" : "Generate lab"}
         </Button>
         {busy && (
