@@ -272,6 +272,30 @@
   .hud-details[open]::details-content {
     block-size: auto;
   }
+  /* Sliding highlight (useSlidingPill). Items sit above it; until it has measured itself
+     (e.g. before hydration) the current item carries the highlight instead. */
+  .pill-track {
+    position: relative;
+  }
+  .pill-track > .pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.10);
+    box-shadow: var(--cc-glass-rim);
+    opacity: 0;
+  }
+  .pill-track[data-ready] > .pill {
+    opacity: 1;
+    transition:
+      transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+      width 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .pill-track:not([data-ready]) [aria-current] {
+    background: rgba(255,255,255,0.08);
+  }
   /* Touch screens: controls in a .touch-targets group get a 44px hit height. */
   @media (pointer: coarse) {
     .touch-targets :is(button, select, a) {

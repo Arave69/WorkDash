@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SproutIcon } from "lucide-react";
 import { navTabCls } from "@/lib/navTab";
+import { PillNav } from "@/components/ui/pill-nav";
 import { PageTitle } from "@/components/ui/page-title";
 import { getDb } from "@/server/db/client";
 import { listPlanItems } from "@/server/growth/service";
@@ -25,7 +26,7 @@ export default async function GrowthPage({ searchParams }: PageProps<"/growth">)
           <PageTitle icon={SproutIcon}>Growth</PageTitle>
           <PlanItemForm kind={kind} goals={goals} />
         </div>
-        <nav aria-label="Kind" className="flex gap-1 overflow-x-auto">
+        <PillNav label="Kind">
           {PLAN_KINDS.map((k) => (
             <Link
               key={k}
@@ -36,7 +37,7 @@ export default async function GrowthPage({ searchParams }: PageProps<"/growth">)
               {KIND_LABEL[k]}s
             </Link>
           ))}
-        </nav>
+        </PillNav>
       </div>
       {!items.length && <p className="hud-strip py-6 text-center text-sm text-text-muted">No {KIND_LABEL[kind].toLowerCase()}s yet.</p>}
       <div className="grid gap-4 xl:grid-cols-2">

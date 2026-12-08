@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ListChecksIcon } from "lucide-react";
 import { navTabCls } from "@/lib/navTab";
+import { PillNav } from "@/components/ui/pill-nav";
 import { PageTitle } from "@/components/ui/page-title";
 import { getDb } from "@/server/db/client";
 import { listTasks, type TaskStatus } from "@/server/tasks/service";
@@ -55,7 +56,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
           <EmailImportDialog />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <nav aria-label="Filter by status" className="flex flex-wrap gap-1">
+          <PillNav label="Filter by status">
             {FILTERS.map((f) => {
               const active = (status ?? "all") === f.key;
               return (
@@ -64,14 +65,14 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
                 </Link>
               );
             })}
-          </nav>
-          <nav aria-label="Filter by period" className="flex flex-wrap gap-1">
+          </PillNav>
+          <PillNav label="Filter by period">
             {PERIODS.map((p) => (
               <Link key={p.key} href={href(status, p.key)} aria-current={period === p.key ? "page" : undefined} className={linkCls(period === p.key)}>
                 {p.label}
               </Link>
             ))}
-          </nav>
+          </PillNav>
         </div>
         {range && (
           <p className="text-xs text-text-muted">

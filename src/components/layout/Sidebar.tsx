@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useLayoutEffect, useRef } from "react";
 import { Tooltip } from "radix-ui";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -12,6 +11,7 @@ import { lockAction } from "@/app/login/actions";
 import { useStored } from "@/components/chat/useStored";
 import { HORIZON_LABEL, HORIZONS } from "@/lib/horizons";
 import type { NavCounts } from "@/lib/sidebar";
+import { useSlidingPill } from "@/lib/useSlidingPill";
 import { cn } from "@/lib/utils";
 import { useClaudeStatus } from "./StatusPill";
 
@@ -103,36 +103,10 @@ export function SidebarBody({
   const claude = useClaudeStatus();
   const [motion, setMotion] = useStored("cc-motion", "full");
   const reduced = motion === "reduced";
-  const navRef = useRef<HTMLElement>(null);
-  const pillRef = useRef<HTMLSpanElement>(null);
+  // The highlight slides to the active section, and follows its size while the sidebar resizes.
+  const { track, pill } = useSlidingPill<HTMLElement>("[data-nav-item][aria-current]");
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const fade = cn("transition-opacity duration-200", !expanded && "opacity-0");
-
-  // The highlight pill slides to the active link, and follows its size while the sidebar resizes.
-  useLayoutEffect(() => {
-    const pill = pillRef.current;
-    const link = navRef.current?.querySelector<HTMLElement>("[data-nav-item][aria-current]");
-    if (!pill) return;
-    if (!link) {
-      pill.style.opacity = "0";
-      return;
-    }
-    const place = () => {
-      pill.style.transform = `translate(${link.offsetLeft}px, ${link.offsetTop}px)`;
-      pill.style.width = `${link.offsetWidth}px`;
-      pill.style.height = `${link.offsetHeight}px`;
-      pill.style.opacity = "1";
-    };
-    place();
-    // Only slide once it has a first position, so it doesn't fly in from the corner on load.
-    const raf = requestAnimationFrame(() => pill.setAttribute("data-ready", ""));
-    const ro = new ResizeObserver(place);
-    ro.observe(link);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, [path, params, expanded]);
 
   const toggleMotion = () => {
     const next = reduced ? "full" : "reduced";
@@ -168,12 +142,8 @@ export function SidebarBody({
         </button>
       </Tip>
 
-      <nav ref={navRef} aria-label="Main" className="relative -mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 [scrollbar-width:thin]">
-        <span
-          ref={pillRef}
-          aria-hidden="true"
-          className="absolute top-0 left-0 rounded-xl border border-white/10 bg-white/[0.07] opacity-0 shadow-[var(--cc-glass-rim)] data-ready:transition-[transform,opacity] data-ready:duration-300 data-ready:ease-[cubic-bezier(0.2,0.7,0.2,1)]"
-        />
+      <nav ref={track} aria-label="Main" className="pill-track -mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 [scrollbar-width:thin]">
+        <span ref={pill} aria-hidden="true" className="pill rounded-xl" />
         {NAV_GROUPS.map((g) => (
           <div key={g.label}>
             <div aria-hidden="true" className={cn("flex h-8 items-end pb-1.5", expanded ? "px-3" : "justify-center")}>

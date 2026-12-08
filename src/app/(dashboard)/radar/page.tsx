@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NewspaperIcon, RadarIcon } from "lucide-react";
 import { navTabCls } from "@/lib/navTab";
+import { PillNav } from "@/components/ui/pill-nav";
 import { PageTitle } from "@/components/ui/page-title";
 import { getDb } from "@/server/db/client";
 import { rssFeeds } from "@/server/db/schema";
@@ -47,7 +48,7 @@ export default async function RadarPage({ searchParams }: PageProps<"/radar">) {
           <Prose text={briefing.contentMd} clickable />
         </section>
       )}
-      <nav aria-label="Status" className="hud-strip flex gap-1 p-2">
+      <PillNav label="Status">
         {STATUSES.map((s) => (
           <Link
             key={s.value}
@@ -58,7 +59,7 @@ export default async function RadarPage({ searchParams }: PageProps<"/radar">) {
             {s.label}
           </Link>
         ))}
-      </nav>
+      </PillNav>
       {!items.length && <p className="hud-strip py-6 text-center text-sm text-text-muted">Nothing here yet.</p>}
       {CATEGORIES.map((c) => {
         const group = items.filter((i) => i.category === c);

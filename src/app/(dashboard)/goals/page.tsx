@@ -1,5 +1,6 @@
 import { TargetIcon } from "lucide-react";
 import { navTabCls } from "@/lib/navTab";
+import { PillNav } from "@/components/ui/pill-nav";
 import { PageTitle } from "@/components/ui/page-title";
 import Link from "next/link";
 import { getDb } from "@/server/db/client";
@@ -27,7 +28,7 @@ export default async function GoalsPage({ searchParams }: PageProps<"/goals">) {
           <PageTitle icon={TargetIcon}>Goals</PageTitle>
           <GoalForm defaultHorizon={horizon} today={today} />
         </div>
-        <nav aria-label="Horizon" className="flex flex-wrap gap-1">
+        <PillNav label="Horizon">
           {HORIZONS.map((h) => (
             <Link
               key={h}
@@ -39,7 +40,7 @@ export default async function GoalsPage({ searchParams }: PageProps<"/goals">) {
               <span className="ml-1.5 tabular-nums text-text-muted">{count(h)}</span>
             </Link>
           ))}
-        </nav>
+        </PillNav>
       </div>
       {!goals.length && <p className="hud-strip py-6 text-center text-sm text-text-muted">No {HORIZON_LABEL[horizon].toLowerCase()} goals yet.</p>}
       <div className="grid gap-4 xl:grid-cols-2">
