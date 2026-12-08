@@ -1,6 +1,6 @@
-import { ChevronRightIcon, ListChecksIcon } from "lucide-react";
+import { ChartLineIcon, ChevronRightIcon, ListChecksIcon } from "lucide-react";
 import { getDb } from "@/server/db/client";
-import { completionHistory, dailyStats, listTasksForDay, listUnfinishedBefore } from "@/server/tasks/service";
+import { completionHistory, countOverdue, dailyStats, listTasksForDay, listUnfinishedBefore } from "@/server/tasks/service";
 import { linkOptions } from "@/server/options";
 import { listGoals } from "@/server/goals/service";
 import { latestBriefing, listRadar } from "@/server/radar/service";
@@ -13,6 +13,8 @@ import { HudPanel } from "@/components/ui/hud-panel";
 import { QuickAdd } from "@/components/tasks/QuickAdd";
 import { TaskList } from "@/components/tasks/TaskList";
 import { DayStrip } from "@/components/today/DayStrip";
+import { KpiTiles } from "@/components/today/KpiTiles";
+import { TrendChart } from "@/components/today/TrendChart";
 import { GoalRings } from "@/components/today/GoalRings";
 import { HistoryPanel } from "@/components/today/HistoryPanel";
 import { RadarPanel } from "@/components/today/RadarPanel";
@@ -24,14 +26,19 @@ export default function TodayPage() {
   const { goals, planItems } = linkOptions(db);
   const stats = dailyStats(db, today);
   const earlier = listUnfinishedBefore(db, today);
+  const history = completionHistory(db, today, 30);
 
   return (
     <div className="space-y-4">
-      <DayStrip {...stats} />
+      <DayStrip done={stats.done} total={stats.total} completionPct={stats.completionPct} />
       <div className="@container">
-        {/* The day's plan leads; everything else is a supporting column (stacked below it on narrow screens). */}
-        <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] @4xl:items-start">
-          <HudPanel title="Today's tasks" icon={ListChecksIcon} index={0} className="min-w-0">
+        {/* Bento: KPIs across the top, the day's plan as the big tile, supporting cards around it.
+            Dense flow lets a narrow card fill the gap a wide one leaves on two columns. */}
+        <div className="grid gap-4 @xl:grid-flow-row-dense @xl:grid-cols-2 @4xl:grid-cols-3">
+          <div className="col-span-full">
+            <KpiTiles stats={stats} overdue={countOverdue(db, today)} />
+          </div>
+          <HudPanel title="Today's tasks" icon={ListChecksIcon} index={4} className="min-w-0 @xl:col-span-2 @4xl:row-span-3">
             <div className="space-y-4">
               <QuickAdd scheduleToday />
               <TaskList tasks={listTasksForDay(db, today)} goals={goals} planItems={planItems} empty="Nothing planned yet. Add your first task above." />
@@ -46,12 +53,13 @@ export default function TodayPage() {
               )}
             </div>
           </HudPanel>
-          <div className="grid min-w-0 gap-4 @xl:grid-cols-2 @4xl:grid-cols-1">
-            <GoalRings goals={listGoals(db, { status: "active" }).slice(0, 3)} today={today} index={1} className="hud-lift min-w-0" />
-            <HistoryPanel history={completionHistory(db, today)} index={2} className="hud-lift min-w-0" />
-            <RadarPanel items={listRadar(db, { status: "new" })} briefingAt={latestBriefing(db)?.createdAt ?? null} index={3} className="hud-lift min-w-0" />
-            <PracticePanel lab={labCounts(listLabs(db))} growth={growthCounts(listPlanItems(db))} bullets={countBullets(db)} index={4} className="hud-lift min-w-0" />
-          </div>
+          <GoalRings goals={listGoals(db, { status: "active" }).slice(0, 3)} today={today} index={5} className="hud-lift min-w-0" />
+          <HistoryPanel history={history.slice(-7)} index={6} className="hud-lift min-w-0" />
+          <RadarPanel items={listRadar(db, { status: "new" })} briefingAt={latestBriefing(db)?.createdAt ?? null} index={7} className="hud-lift min-w-0" />
+          <HudPanel title="Done per day" icon={ChartLineIcon} tag="30 days" index={8} className="min-w-0 @xl:col-span-2">
+            <TrendChart days={history} />
+          </HudPanel>
+          <PracticePanel lab={labCounts(listLabs(db))} growth={growthCounts(listPlanItems(db))} bullets={countBullets(db)} index={9} className="hud-lift min-w-0" />
         </div>
       </div>
     </div>

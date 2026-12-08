@@ -6,6 +6,7 @@ import { emailTasksInput } from "./schemas";
 import {
   completionHistory,
   countOpenToday,
+  countOverdue,
   createEmailTasks,
   createTask,
   dailyStats,
@@ -150,6 +151,19 @@ describe("countOpenToday", () => {
     const done = createTask(db, { title: "done today", scheduledFor: "2026-12-07" });
     setTaskStatus(db, done.id, "done", 1);
     expect(countOpenToday(db, "2026-12-07")).toBe(4);
+  });
+});
+
+describe("countOverdue", () => {
+  it("counts unfinished tasks whose due date has passed", () => {
+    const db = createDb(":memory:");
+    createTask(db, { title: "due yesterday", dueDate: "2026-12-06" });
+    createTask(db, { title: "due last week, scheduled later", scheduledFor: "2026-12-09", dueDate: "2026-11-30" });
+    createTask(db, { title: "due today", dueDate: "2026-12-07" });
+    createTask(db, { title: "no due date", scheduledFor: "2026-12-01" });
+    const done = createTask(db, { title: "done late", dueDate: "2026-12-05" });
+    setTaskStatus(db, done.id, "done", 1);
+    expect(countOverdue(db, "2026-12-07")).toBe(2);
   });
 });
 

@@ -319,6 +319,7 @@
   to { stroke-dashoffset: var(--off, 0); }
 }
 @keyframes grow { from { transform: scaleY(0); } }
+@keyframes fade { from { opacity: 0; } }
 @keyframes drift {
   from { transform: translate3d(-3%, -2%, 0) rotate(0deg); }
   to { transform: translate3d(3%, 2%, 0) rotate(6deg); }
@@ -335,13 +336,21 @@
   transform-origin: bottom;
   animation: grow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+.animate-fade { animation: fade 0.6s ease-out both; }
 .animate-ping-dot { animation: hud-ping 2s infinite; }
 
 /* Entrance motion is a once-per-session moment (see BOOT_ONCE in app/layout.tsx). */
 html[data-booted] .hud-panel,
 html[data-booted] .animate-draw,
-html[data-booted] .animate-grow {
+html[data-booted] .animate-grow,
+html[data-booted] .animate-fade {
   animation: none;
+}
+/* A count-up number stays hidden until CountUp takes it over, so the final value never flashes before it counts from 0. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-booted]):not([data-motion="reduced"]) .count-up:not([data-ready]) {
+    visibility: hidden;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
