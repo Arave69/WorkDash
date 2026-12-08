@@ -60,3 +60,6 @@ next-env.d.ts
 # local-only art (never commit)
 /public/local/
 /docs/design/citadel.jpg
+
+# Claude Code worktrees
+/.claude/worktrees/
