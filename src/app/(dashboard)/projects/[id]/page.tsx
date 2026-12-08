@@ -6,7 +6,6 @@ import { linkOptions } from "@/server/options";
 import { getProject, isProjectVisible, yearsLabel } from "@/server/projects/service";
 import { STATUS_LABEL } from "@/server/projects/schemas";
 import { listExperiences } from "@/server/resume/service";
-import { DRAFT_PROJECT_BULLETS_PROMPT } from "@/lib/prompts";
 import { ProjectForm } from "@/components/projects/ProjectForm";
 import { TagEditor } from "@/components/projects/TagEditor";
 import { LinkList } from "@/components/projects/LinkList";
@@ -29,13 +28,6 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const { project: p, entries, links, tags, tasks } = d;
   const options = linkOptions(db);
   const experiences = listExperiences(db).map((e) => ({ id: e.id, label: `${e.role}, ${e.company}` }));
-  // Visibility gate: a hidden project's prompt is never built, so it cannot reach the client.
-  const draftPrompt = isProjectVisible(p)
-    ? DRAFT_PROJECT_BULLETS_PROMPT(
-        p,
-        entries.filter((e) => e.kind === "outcome").map((e) => e.text),
-      )
-    : null;
   const years = yearsLabel(p);
 
   return (
@@ -55,7 +47,8 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           <StartFromDialog projectId={p.id} defaultName={p.name} />
           <ExportDialog projectId={p.id} projectName={p.name} />
           <DeleteProjectButton projectId={p.id} name={p.name} />
-          {draftPrompt && <DraftBulletsButton prompt={draftPrompt} />}
+          {/* No prompt text in props: the server builds it on click and re-checks visibility. */}
+          {isProjectVisible(p) && <DraftBulletsButton projectId={p.id} />}
         </div>
       </div>
       <HudPanel title="Problems → Fixes" icon={AlertTriangleIcon} index={1}>

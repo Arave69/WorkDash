@@ -44,7 +44,7 @@ export function ProjectForm({ project, goals, trigger }: { project?: Project; go
         setOpen(false);
         setError(null);
       } catch {
-        setError("Name is required and dates must be valid.");
+        setError("Could not save. Check the name and dates, then try again.");
       }
     });
   }
@@ -63,14 +63,21 @@ export function ProjectForm({ project, goals, trigger }: { project?: Project; go
         <DialogHeader>
           <DialogTitle>{project ? "Edit project" : "New project"}</DialogTitle>
         </DialogHeader>
-        <form action={submit} className="grid gap-3">
+        {/* onSubmit, not action: a form action resets the fields, losing typed values on a failed save. */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(new FormData(e.currentTarget));
+          }}
+          className="grid gap-3"
+        >
           <Label className="grid gap-1 text-xs text-text-muted">
             Name
             <Input name="name" defaultValue={project?.name} required maxLength={200} />
           </Label>
           <Label className="grid gap-1 text-xs text-text-muted">
             Summary
-            <Textarea name="summary" defaultValue={project?.summary ?? ""} rows={2} maxLength={300} />
+            <Textarea name="summary" defaultValue={project?.summary ?? ""} rows={2} maxLength={5000} />
           </Label>
           <Label className="grid gap-1 text-xs text-text-muted">
             Context

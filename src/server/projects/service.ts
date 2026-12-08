@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, exists, getTableColumns, inArray, max, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "@/server/db/client";
+import { DRAFT_PROJECT_BULLETS_PROMPT } from "@/lib/prompts";
 import {
   projectEntries,
   projectLinks,
@@ -175,6 +176,16 @@ export function setProjectTags(db: Db, projectId: string, names: string[]): Tag[
 
 export function isProjectVisible(p: Pick<Project, "hiddenFromClaude">): boolean {
   return !p.hiddenFromClaude;
+}
+
+/** Re-reads the project at click time, so a project hidden after the page loaded never reaches Claude. */
+export function projectBulletsPrompt(db: Db, id: string): string | null {
+  const d = getProject(db, id);
+  if (!d || !isProjectVisible(d.project)) return null;
+  return DRAFT_PROJECT_BULLETS_PROMPT(
+    d.project,
+    d.entries.filter((e) => e.kind === "outcome").map((e) => e.text),
+  );
 }
 
 export function visibleProjectIds(db: Db): Set<string> {

@@ -86,6 +86,12 @@ export async function startFromAction(sourceId: string, name: string) {
   return { id: p.id };
 }
 
+/** Read-only: the "Draft resume bullets" prompt, or null when the project is hidden from Claude or gone. */
+export async function draftBulletsPromptAction(projectId: string) {
+  await requireSession();
+  return svc.projectBulletsPrompt(getDb(), idInput.parse(projectId));
+}
+
 /** Read-only: returns the Markdown for the user to copy. */
 export async function exportProjectAction(id: string, includeCode: boolean) {
   await requireSession();

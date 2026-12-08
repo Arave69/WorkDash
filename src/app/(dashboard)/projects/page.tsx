@@ -11,6 +11,9 @@ import { ProjectForm } from "@/components/projects/ProjectForm";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { ProjectSearch } from "@/components/projects/ProjectSearch";
 
+/** Tab display order (spec): Current / Done / Planned. */
+const TAB_ORDER = ["in_progress", "done", "planned"] as const;
+
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 export default async function ProjectsPage({ searchParams }: PageProps<"/projects">) {
@@ -34,7 +37,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
           <ProjectForm goals={goals} />
         </div>
         <PillNav label="Status">
-          {PROJECT_STATUSES.map((s) => (
+          {TAB_ORDER.map((s) => (
             <Link key={s} href={href(s, true)} aria-current={status === s ? "page" : undefined} className={navTabCls(status === s)}>
               {STATUS_LABEL[s]} ({s === status ? items.length : listProjects(db, { status: s, ...filter }).length})
             </Link>

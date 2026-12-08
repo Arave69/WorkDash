@@ -13,7 +13,7 @@ export const STATUS_LABEL: Record<ProjectStatus, string> = {
 
 export const projectInput = z.object({
   name: z.string().trim().min(1).max(200),
-  summary: z.string().max(300).nullable().optional(),
+  summary: z.string().max(5000).nullable().optional(),
   context: z.string().max(200).nullable().optional(),
   status: z.enum(PROJECT_STATUSES).optional(),
   startDate: dateInput.optional(),
@@ -27,12 +27,18 @@ export const projectPatchInput = projectInput.partial();
 
 export const entryInput = z.object({
   kind: z.enum(["learning", "problem", "outcome"]),
-  text: z.string().min(1).max(2000),
-  solution: z.string().max(4000).nullable().optional(),
+  text: z.string().trim().min(1).max(2000),
+  solution: z
+    .string()
+    .trim()
+    .max(4000)
+    .transform((s) => s || null)
+    .nullable()
+    .optional(),
 });
 
 export const linkInput = z.object({
-  label: z.string().min(1).max(80),
+  label: z.string().trim().min(1).max(80),
   url: httpUrl,
 });
 

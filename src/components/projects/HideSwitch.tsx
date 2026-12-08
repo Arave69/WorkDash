@@ -16,6 +16,7 @@ export function HideSwitch({ project }: { project: Pick<Project, "id" | "hiddenF
         size="sm"
         variant={hidden ? "default" : "outline"}
         aria-pressed={hidden}
+        aria-label="Hide from Claude"
         disabled={pending}
         onClick={() =>
           start(async () => {
@@ -29,7 +30,7 @@ export function HideSwitch({ project }: { project: Pick<Project, "id" | "hiddenF
         }
       >
         <EyeOffIcon aria-hidden="true" />
-        Hide from Claude
+        {hidden ? "Hidden from Claude" : "Hide from Claude"}
       </Button>
       {error && (
         <p role="alert" className="text-xs text-danger">

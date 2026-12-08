@@ -29,7 +29,7 @@ export function ProjectCard({ s }: { s: ProjectSummary }) {
         <ul className="flex flex-wrap gap-1">
           {tags.map((t) => (
             <li key={t.id}>
-              <Link href={`/projects/tags/${t.key}`} className="hud-pill text-xs hover:text-brand">
+              <Link href={`/projects/tags/${encodeURIComponent(t.key)}`} className="hud-pill text-xs hover:text-brand">
                 {t.name}
               </Link>
             </li>

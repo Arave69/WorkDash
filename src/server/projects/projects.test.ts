@@ -19,9 +19,11 @@ import {
   isSnippetVisible,
   linkSnippet,
   moveEntry,
+  projectBulletsPrompt,
   setProjectTags,
   updateProject,
 } from "./service";
+import { entryInput, linkInput, projectPatchInput } from "./schemas";
 
 let db: Db;
 beforeEach(() => {
@@ -109,5 +111,32 @@ describe("projects service", () => {
     expect(db.select().from(projectEntries).all()).toHaveLength(0);
     expect(db.select().from(projectLinks).all()).toHaveLength(0);
     expect(db.select().from(projectTags).all()).toHaveLength(0);
+  });
+
+  it("bullets prompt is built only for a visible project", () => {
+    const p = createProject(db, { name: "Lakehouse" });
+    addEntry(db, p.id, { kind: "outcome", text: "Cut load time 40%" });
+    const prompt = projectBulletsPrompt(db, p.id);
+    expect(prompt).toContain("Lakehouse");
+    expect(prompt).toContain("Cut load time 40%");
+    updateProject(db, p.id, { hiddenFromClaude: true });
+    expect(projectBulletsPrompt(db, p.id)).toBeNull();
+    expect(projectBulletsPrompt(db, "no-such-id")).toBeNull();
+  });
+});
+
+describe("projects schemas", () => {
+  it("accepts editing a project with a long migrated summary", () => {
+    expect(projectPatchInput.safeParse({ name: "OEE", summary: "x".repeat(1000) }).success).toBe(true);
+  });
+
+  it("rejects whitespace-only entry text and link labels", () => {
+    expect(entryInput.safeParse({ kind: "learning", text: "   " }).success).toBe(false);
+    expect(linkInput.safeParse({ label: "  ", url: "https://x.test" }).success).toBe(false);
+  });
+
+  it("trims a solution and turns an empty one into null", () => {
+    expect(entryInput.parse({ kind: "problem", text: " Slow ", solution: "  " })).toMatchObject({ text: "Slow", solution: null });
+    expect(entryInput.parse({ kind: "problem", text: "Slow", solution: " Index " }).solution).toBe("Index");
   });
 });

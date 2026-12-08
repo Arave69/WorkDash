@@ -18,8 +18,8 @@ export function LinkList({ projectId, links }: { projectId: string; links: Proje
         await addLinkAction(projectId, { label: String(f.get("label")), url: String(f.get("url")) });
         setError(null);
         form.reset();
-      } catch (e) {
-        setError(e instanceof Error && e.message ? e.message : "Could not add link. Use a label and an http(s) URL.");
+      } catch {
+        setError("Use a full http:// or https:// link.");
       }
     });
   }
