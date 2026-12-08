@@ -8,6 +8,7 @@ import { deleteProjectAction } from "@/server/projects/actions";
 
 export function DeleteProjectButton({ projectId, name }: { projectId: string; name: string }) {
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
@@ -30,13 +31,22 @@ export function DeleteProjectButton({ projectId, name }: { projectId: string; na
             disabled={pending}
             onClick={() =>
               start(async () => {
-                await deleteProjectAction(projectId);
-                router.push("/projects");
+                try {
+                  await deleteProjectAction(projectId);
+                  router.push("/projects");
+                } catch {
+                  setError("Could not delete the project. Try again.");
+                }
               })
             }
           >
             Delete project
           </Button>
+          {error && (
+            <p role="alert" className="text-xs text-danger">
+              {error}
+            </p>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

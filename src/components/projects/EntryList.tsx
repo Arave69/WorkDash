@@ -88,7 +88,19 @@ function EntryRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [pending, start] = useTransition();
+  const [moveError, setMoveError] = useState<string | null>(null);
   const removal = useUndoable(() => deleteEntryAction(entry.id));
+
+  function move(dir: "up" | "down") {
+    start(async () => {
+      try {
+        await moveEntryAction(entry.id, dir);
+        setMoveError(null);
+      } catch {
+        setMoveError("Could not move. Try again.");
+      }
+    });
+  }
 
   if (removal.state !== "idle")
     return (
@@ -128,11 +140,16 @@ function EntryRow({
           <span className="font-medium">Fix:</span> {entry.solution}
         </p>
       )}
+      {moveError && (
+        <p role="alert" className="text-xs text-danger">
+          {moveError}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-1">
-        <Button size="icon-sm" variant="ghost" aria-label="Move up" disabled={first || pending} onClick={() => start(() => moveEntryAction(entry.id, "up"))}>
+        <Button size="icon-sm" variant="ghost" aria-label="Move up" disabled={first || pending} onClick={() => move("up")}>
           <ArrowUpIcon aria-hidden="true" />
         </Button>
-        <Button size="icon-sm" variant="ghost" aria-label="Move down" disabled={last || pending} onClick={() => start(() => moveEntryAction(entry.id, "down"))}>
+        <Button size="icon-sm" variant="ghost" aria-label="Move down" disabled={last || pending} onClick={() => move("down")}>
           <ArrowDownIcon aria-hidden="true" />
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>

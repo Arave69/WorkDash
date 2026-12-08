@@ -37,7 +37,16 @@ export function LinkList({ projectId, links }: { projectId: string; links: Proje
                 type="button"
                 aria-label={`Remove link ${l.label}`}
                 disabled={pending}
-                onClick={() => start(() => deleteLinkAction(l.id))}
+                onClick={() =>
+                  start(async () => {
+                    try {
+                      await deleteLinkAction(l.id);
+                      setError(null);
+                    } catch {
+                      setError("Could not remove the link. Try again.");
+                    }
+                  })
+                }
                 className="text-text-muted hover:text-danger"
               >
                 <XIcon className="size-3" aria-hidden="true" />
