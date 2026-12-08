@@ -1,7 +1,7 @@
 -- Move Growth's kind = 'project' plan items into projects, keeping their ids.
 INSERT INTO `projects` (`id`, `name`, `summary`, `status`, `target_date`, `end_date`, `goal_id`, `hidden_from_claude`, `created_at`, `updated_at`)
 SELECT `id`, `title`, `description`, `status`, `target_date`,
-	CASE WHEN `status` = 'done' AND `completed_at` IS NOT NULL THEN date(`completed_at` / 1000, 'unixepoch') END,
+	CASE WHEN `status` = 'done' AND `completed_at` IS NOT NULL THEN date(`completed_at` / 1000, 'unixepoch', '+8 hours') END,
 	`goal_id`, 0, `created_at`, `updated_at`
 FROM `plan_items` WHERE `kind` = 'project';
 --> statement-breakpoint

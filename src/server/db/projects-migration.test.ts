@@ -52,7 +52,7 @@ function freshDb() {
 }
 
 const NOW = 1_700_000_000_000;
-const DONE_AT = Date.UTC(2025, 2, 1, 12); // 2025-03-01 noon UTC
+const DONE_AT = Date.UTC(2025, 2, 1, 20); // 2025-03-01 20:00 UTC = 2025-03-02 04:00 in Kuala Lumpur
 
 function seedSuggestion(sqlite: Sqlite, id: string, type: string, payload: object) {
   sqlite
@@ -73,6 +73,9 @@ describe("projects migration", () => {
       INSERT INTO plan_items (id, kind, title, status, target_date, created_at, updated_at)
         VALUES ('p2', 'project', 'Lakehouse', 'planned', '2026-12-31', ${NOW}, ${NOW});
       INSERT INTO plan_items (id, kind, title, created_at, updated_at) VALUES ('s1', 'skill', 'dbt', ${NOW}, ${NOW});
+      INSERT INTO plan_items (id, kind, title, status, completed_at, created_at, updated_at)
+        VALUES ('c1', 'certification', 'AWS DE', 'done', ${DONE_AT}, ${NOW}, ${NOW});
+      INSERT INTO plan_items (id, kind, title, description, created_at, updated_at) VALUES ('a1', 'achievement', 'Award', 'Top DE', ${NOW}, ${NOW});
       INSERT INTO tasks (id, title, plan_item_id, created_at, updated_at) VALUES ('t1', 'Ship it', 'p1', ${NOW}, ${NOW});
       INSERT INTO resume_bullets (id, text, plan_item_id, created_at, updated_at) VALUES ('b1', 'Built OEE', 'p1', ${NOW}, ${NOW});
       INSERT INTO chat_threads (id, title, created_at, updated_at) VALUES ('th1', 'Chat', ${NOW}, ${NOW});
@@ -83,6 +86,8 @@ describe("projects migration", () => {
     seedSuggestion(sqlite, "sg-bullet", "resume_bullet.create", { text: "Cut OEE time", planItemId: "p1" });
     seedSuggestion(sqlite, "sg-update", "plan_item.update", { id: "p2", status: "in_progress" });
 
+    const untouched = sqlite.prepare("SELECT * FROM plan_items WHERE kind <> 'project' ORDER BY id").all();
+
     runMigration(sqlite, "0004");
 
     const projects = sqlite.prepare("SELECT * FROM projects ORDER BY id").all() as Record<string, unknown>[];
@@ -92,7 +97,7 @@ describe("projects migration", () => {
       name: "OEE",
       summary: "OEE dashboard",
       status: "done",
-      end_date: "2025-03-01",
+      end_date: "2025-03-02",
       goal_id: "g1",
       hidden_from_claude: 0,
     });
@@ -101,7 +106,8 @@ describe("projects migration", () => {
     expect(sqlite.prepare("SELECT project_id, label, url FROM project_links").all()).toEqual([
       { project_id: "p1", label: "Link", url: "https://x.test" },
     ]);
-    expect(sqlite.prepare("SELECT id FROM plan_items").all()).toEqual([{ id: "s1" }]);
+    expect(sqlite.prepare("SELECT * FROM plan_items ORDER BY id").all()).toEqual(untouched);
+    expect(untouched.map((r) => (r as { kind: string }).kind)).toEqual(["achievement", "certification", "skill"]);
     expect(sqlite.prepare("SELECT project_id, plan_item_id FROM tasks WHERE id = 't1'").get()).toEqual({
       project_id: "p1",
       plan_item_id: null,
