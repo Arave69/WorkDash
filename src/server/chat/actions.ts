@@ -2,7 +2,8 @@
 
 import { getDb } from "@/server/db/client";
 import { requireSession } from "@/server/auth/require";
-import { experiences, goals, planItems, tasks } from "@/server/db/schema";
+import { experiences, goals, planItems, projects, tasks } from "@/server/db/schema";
+import { isProjectVisible } from "@/server/projects/service";
 import { suggestionSchema } from "@/server/claude/protocol";
 import { idInput } from "@/server/tasks/schemas";
 import { deleteThread, listMessages, listThreads } from "./service";
@@ -23,6 +24,7 @@ export async function getThreadAction(threadId: string): Promise<MessageView[]> 
     goals: new Map(db.select().from(goals).all().map((g) => [g.id, g.title])),
     planItems: new Map(db.select().from(planItems).all().map((p) => [p.id, p])),
     experiences: new Map(db.select().from(experiences).all().map((e) => [e.id, `${e.role} at ${e.company}`])),
+    projects: new Map(db.select().from(projects).all().map((p) => [p.id, isProjectVisible(p) ? p.name : null])),
   };
   return msgs.map((m) => ({
     id: m.id,
