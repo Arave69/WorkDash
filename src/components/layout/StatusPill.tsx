@@ -28,7 +28,7 @@ export function StatusPill() {
   const ok = !!s?.installed && s.lastRun.ok;
   const title = !s ? "Checking…" : !s.installed ? "claude CLI not found" : (s.lastRun.error ?? "Ready");
   return (
-    <span title={title} className="font-hud flex items-center gap-1.5 text-xs text-text-muted uppercase">
+    <span title={title} className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs whitespace-nowrap text-text-muted">
       <span className={cn("size-2 rounded-full", s === null ? "bg-text-muted" : ok ? "animate-ping-dot bg-success shadow-glow" : "bg-danger")} />
       {s === null ? "Checking Claude…" : ok ? "Local Claude Connected" : "Local Claude Offline"}
     </span>

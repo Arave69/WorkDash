@@ -38,7 +38,7 @@ export function DayStrip({ done, total, completionPct, estimateMin, actualMin }:
                 style={{ transform: `scaleX(${completionPct / 100})` }}
               />
             </div>
-            <span className={cn("font-hud text-xs uppercase tracking-widest tabular-nums", complete ? "text-success" : "text-text-muted")}>
+            <span className={cn("text-xs font-medium tabular-nums", complete ? "text-success" : "text-text-muted")}>
               {complete ? "Day complete" : `${completionPct}%`}
             </span>
           </div>

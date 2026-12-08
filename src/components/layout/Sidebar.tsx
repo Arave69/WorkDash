@@ -23,16 +23,16 @@ export function Sidebar() {
       aria-label="Main"
       className="flex gap-1 overflow-x-auto border-b border-border bg-surface backdrop-blur-md px-4 py-2 md:w-48 md:shrink-0 md:flex-col md:border-r md:border-b-0 md:px-3 md:py-4"
     >
-      <span className="font-hud hidden px-2 pb-4 text-sm text-brand [text-shadow:var(--cc-glow)] md:block">COMMAND//CTR</span>
+      <span className="hidden px-3 pb-4 text-sm font-semibold tracking-tight text-heading md:block">Command Center</span>
       {NAV.map((item) => (
         <Link
           key={item.href}
           href={item.href}
           aria-current={isActive(item.href) ? "page" : undefined}
           className={cn(
-            "font-hud flex items-center gap-2.5 border-l-2 border-transparent px-3 py-2 text-sm tracking-[0.14em] whitespace-nowrap text-text-muted uppercase transition-colors duration-200 hover:bg-surface-2 hover:text-text",
+            "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm whitespace-nowrap text-text-muted transition-colors duration-200 hover:bg-surface-2 hover:text-text",
             isActive(item.href) &&
-              "border-brand bg-surface-2 text-brand",
+              "bg-surface-2 text-heading shadow-[var(--cc-glass-rim)] [&>svg]:text-brand",
           )}
         >
           <item.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />

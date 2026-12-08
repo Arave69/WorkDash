@@ -37,7 +37,7 @@ export default function TodayPage() {
               <TaskList tasks={listTasksForDay(db, today)} goals={goals} planItems={planItems} empty="Nothing planned yet. Add your first task above." />
               {earlier.length > 0 && (
                 <details open={earlier.length <= 5} className="hud-details group border-t border-border pt-4">
-                  <summary className="mb-3 flex cursor-pointer list-none items-center gap-2 font-hud text-xs uppercase tracking-widest text-warning">
+                  <summary className="mb-3 flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-warning">
                     <ChevronRightIcon aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
                     Unfinished from earlier days · {earlier.length}
                   </summary>

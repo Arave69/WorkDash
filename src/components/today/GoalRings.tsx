@@ -29,7 +29,7 @@ export function GoalRings({ goals, today, index, className }: { goals: GoalWithP
                 <Link href={`/goals?horizon=${g.horizon}`} className="truncate hover:text-brand hover:underline">
                   {g.title}
                 </Link>
-                <span className="font-hud text-text-muted">{g.progress}%</span>
+                <span className="text-text-muted tabular-nums">{g.progress}%</span>
               </div>
               {g.targetDate && <p className={`text-xs ${dueClass(g.targetDate, today)}`}>Target {g.targetDate}</p>}
             </div>

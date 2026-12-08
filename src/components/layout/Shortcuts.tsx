@@ -74,7 +74,7 @@ export function Shortcuts() {
             <Fragment key={s.label}>
               <dt className="flex gap-1">
                 {s.keys.map((k) => (
-                  <kbd key={k} className="min-w-6 rounded-sm border border-border-strong bg-surface-2 px-1.5 py-0.5 text-center font-mono text-xs">
+                  <kbd key={k} className="min-w-6 rounded-md border border-border-strong bg-surface-2 px-1.5 py-0.5 text-center font-mono text-xs">
                     {k}
                   </kbd>
                 ))}

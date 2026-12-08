@@ -24,7 +24,8 @@ export function Ring({ pct, size, stroke, label }: { pct: number; size: number; 
           r={r}
           fill="none"
           strokeWidth={stroke}
-          strokeLinecap="square"
+          // A round cap would draw a dot at 0%.
+          strokeLinecap={pct > 0 ? "round" : "butt"}
           className="animate-draw stroke-brand transition-[stroke-dashoffset] duration-700 ease-out"
           style={arcStyle}
         />

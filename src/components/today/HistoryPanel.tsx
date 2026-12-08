@@ -17,11 +17,11 @@ export function HistoryPanel({ history, index, className }: { history: Day[]; in
           return (
             // Focusable so keyboard users get the same value bubble a pointer gets on hover.
             <li key={d.date} tabIndex={0} aria-label={`${day}: ${d.done} of ${d.total} done`} className="group flex h-full flex-1 flex-col items-center gap-1.5">
-              <div className="relative flex w-full flex-1 items-end rounded-sm bg-surface-2">
+              <div className="relative flex w-full flex-1 items-end rounded-md bg-surface-2">
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-sm border bg-overlay px-1.5 font-hud text-xs whitespace-nowrap tabular-nums transition-opacity duration-200",
+                    "pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-md border bg-overlay px-1.5 text-xs font-medium whitespace-nowrap tabular-nums transition-opacity duration-200",
                     isToday ? "border-brand text-brand" : "border-border-strong text-text opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
                   )}
                   style={{ bottom: `calc(${pct}% + 6px)` }}
@@ -29,7 +29,7 @@ export function HistoryPanel({ history, index, className }: { history: Day[]; in
                   {d.done}/{d.total}
                 </span>
                 <div
-                  className={cn("animate-grow w-full rounded-sm transition-colors", isToday ? "bg-brand shadow-glow" : "bg-brand/35 group-hover:bg-brand/55")}
+                  className={cn("animate-grow w-full rounded-md transition-colors", isToday ? "bg-brand shadow-glow" : "bg-brand/35 group-hover:bg-brand/55")}
                   // A day with tasks but none done keeps a sliver, so it reads as "0", not "no data".
                   style={{ height: `${d.total ? Math.max(pct, 4) : 0}%`, animationDelay: `${i * 80}ms` }}
                 />

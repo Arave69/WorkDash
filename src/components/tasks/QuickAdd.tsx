@@ -73,7 +73,7 @@ export function QuickAdd({
           className={cn("h-10", est != null && "pr-24")}
         />
         {est != null && (
-          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-hud text-xs uppercase tracking-widest text-brand">
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-brand">
             est {fmtMin(est)}
           </span>
         )}

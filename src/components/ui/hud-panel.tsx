@@ -26,7 +26,7 @@ export function HudPanel({
           {title}
         </h2>
         {tag != null && (
-          <span className="rounded border border-border-strong px-1.5 py-0.5 font-hud text-xs uppercase tracking-widest text-text-muted">
+          <span className="rounded-full border border-border px-2 py-0.5 text-xs text-text-muted tabular-nums">
             {tag}
           </span>
         )}
