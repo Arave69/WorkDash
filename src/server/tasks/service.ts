@@ -105,6 +105,15 @@ export function listUnfinishedBefore(db: Db, date: string): Task[] {
     .all();
 }
 
+/** Not-done tasks that need attention by `date`: scheduled for it or earlier, or due by it. */
+export function countOpenToday(db: Db, date: string): number {
+  return db
+    .select({ n: sql<number>`count(*)` })
+    .from(tasks)
+    .where(and(ne(tasks.status, "done"), or(lte(tasks.scheduledFor, date), lte(tasks.dueDate, date))))
+    .get()!.n;
+}
+
 /** `range` keeps tasks scheduled or due within [from, to] (YYYY-MM-DD, inclusive). */
 export function listTasks(db: Db, filter: { status?: TaskStatus; goalId?: string; range?: [string, string] } = {}): Task[] {
   const where: SQL[] = [];

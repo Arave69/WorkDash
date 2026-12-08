@@ -9,8 +9,9 @@ export type KeyLike = {
   target: { tagName?: string; isContentEditable?: boolean; dataset?: Record<string, string | undefined> } | null;
 };
 
-/** Shown in the cheat sheet, in this order. Ctrl+J (chat) lives in ChatProvider. */
+/** Shown in the cheat sheet, in this order. Ctrl+J (chat) lives in ChatProvider, Ctrl+K in CommandPalette. */
 export const SHORTCUTS: { keys: string[]; label: string }[] = [
+  { keys: ["Ctrl", "K"], label: "Go to a page or action" },
   { keys: ["/"], label: "Add a task" },
   { keys: ["j"], label: "Next task" },
   { keys: ["k"], label: "Previous task" },

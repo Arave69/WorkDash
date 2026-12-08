@@ -331,3 +331,15 @@ html[data-booted] .animate-grow {
     transform: none;
   }
 }
+/* The same, switched on from the sidebar's "Reduce motion" toggle. */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0s !important;
+  transition-duration: 1ms !important;
+}
+html[data-motion="reduced"] .hud-lift:hover {
+  transform: none;
+}

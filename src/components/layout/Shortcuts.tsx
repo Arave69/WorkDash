@@ -56,8 +56,14 @@ export function Shortcuts() {
     const onKey = (e: KeyboardEvent) => {
       if (!e.defaultPrevented && runShortcut(e, () => setOpen(true))) e.preventDefault();
     };
+    // The Ctrl+K palette opens this sheet with an event, so neither owns the other's state.
+    const show = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("cc-show-shortcuts", show);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("cc-show-shortcuts", show);
+    };
   }, []);
 
   return (
