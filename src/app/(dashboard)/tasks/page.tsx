@@ -42,7 +42,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
   const today = todayKL();
   const range = period === "week" ? weekRange(today) : period === "month" ? monthRange(today) : undefined;
   const db = getDb();
-  const { goals, planItems } = linkOptions(db);
+  const { goals, planItems, projects } = linkOptions(db);
 
   return (
     <div className="space-y-4">
@@ -80,7 +80,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
           </p>
         )}
       </div>
-      <TaskList tasks={listTasks(db, { status, range })} goals={goals} planItems={planItems} showSchedule />
+      <TaskList tasks={listTasks(db, { status, range })} goals={goals} planItems={planItems} projects={projects} showSchedule />
     </div>
   );
 }

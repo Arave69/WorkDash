@@ -19,11 +19,13 @@ function estimateOf(text: string): number | null {
 export function QuickAdd({
   scheduleToday,
   goalId,
+  projectId,
   placeholder,
   hiddenByFilter,
 }: {
   scheduleToday: boolean;
   goalId?: string;
+  projectId?: string;
   placeholder?: string;
   /** The page's current filter would hide a new task: say so after adding. */
   hiddenByFilter?: boolean;
@@ -47,7 +49,7 @@ export function QuickAdd({
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const err = await quickAddAction(text, scheduleToday, goalId);
+          const err = await quickAddAction(text, scheduleToday, goalId, projectId);
           setError(err);
           if (!err) {
             setAdded(parseQuickAdd(text).title);

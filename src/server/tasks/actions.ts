@@ -16,7 +16,7 @@ function refresh() {
 }
 
 /** Returns an error message, or null on success. */
-export async function quickAddAction(text: string, scheduleToday: boolean, goalId?: string): Promise<string | null> {
+export async function quickAddAction(text: string, scheduleToday: boolean, goalId?: string, projectId?: string): Promise<string | null> {
   await requireSession();
   let parsed;
   try {
@@ -28,6 +28,7 @@ export async function quickAddAction(text: string, scheduleToday: boolean, goalI
     ...parsed,
     scheduledFor: scheduleToday ? todayKL() : null,
     goalId: goalId ? id.parse(goalId) : null,
+    projectId: projectId ? id.parse(projectId) : null,
   });
   refresh();
   return null;

@@ -14,13 +14,14 @@ export type NewTaskInput = {
   priority?: 1 | 2 | 3;
   goalId?: string | null;
   planItemId?: string | null;
+  projectId?: string | null;
   notes?: string;
   dueDate?: string | null;
   source?: Task["source"];
 };
 
 export type TaskPatch = Partial<
-  Pick<Task, "title" | "notes" | "priority" | "scheduledFor" | "dueDate" | "estimateMin" | "actualMin" | "goalId" | "planItemId">
+  Pick<Task, "title" | "notes" | "priority" | "scheduledFor" | "dueDate" | "estimateMin" | "actualMin" | "goalId" | "planItemId" | "projectId">
 >;
 
 function get(db: Db, id: string): Task {

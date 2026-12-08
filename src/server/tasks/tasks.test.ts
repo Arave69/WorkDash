@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/server/db/client";
 import { tasks } from "@/server/db/schema";
+import { createProject } from "@/server/projects/service";
 import { parseQuickAdd } from "./quickAdd";
 import { emailTasksInput } from "./schemas";
 import {
@@ -17,6 +18,7 @@ import {
   setTaskStatus,
   startTimer,
   stopTimer,
+  updateTask,
 } from "./service";
 
 const MIN = 60_000;
@@ -37,6 +39,13 @@ describe("task service", () => {
   let db: Db;
   beforeEach(() => {
     db = createDb(":memory:");
+  });
+
+  it("updateTask sets and clears projectId", () => {
+    const p = createProject(db, { name: "Pipeline" });
+    const t = createTask(db, { title: "x" });
+    expect(updateTask(db, t.id, { projectId: p.id }).projectId).toBe(p.id);
+    expect(updateTask(db, t.id, { projectId: null }).projectId).toBeNull();
   });
 
   it("adds timer minutes when a running task is marked done", () => {

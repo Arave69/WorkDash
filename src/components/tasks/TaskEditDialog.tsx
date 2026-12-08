@@ -21,12 +21,14 @@ export function TaskEditDialog({
   task,
   goals,
   planItems,
+  projects,
   open,
   onOpenChange: setOpen,
 }: {
   task: Task;
   goals: Option[];
   planItems: Option[];
+  projects: Option[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -46,6 +48,7 @@ export function TaskEditDialog({
           actualMin: num(form.get("actualMin")) ?? 0,
           goalId: str(form.get("goalId")),
           planItemId: str(form.get("planItemId")),
+          projectId: str(form.get("projectId")),
         });
         setOpen(false);
         setError(null);
@@ -95,6 +98,16 @@ export function TaskEditDialog({
               {goals.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.title}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Project">
+            <select name="projectId" defaultValue={task.projectId ?? ""} className={selectCls}>
+              <option value="">None</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
                 </option>
               ))}
             </select>

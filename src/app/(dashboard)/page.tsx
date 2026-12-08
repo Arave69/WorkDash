@@ -23,7 +23,7 @@ import { PracticePanel } from "@/components/today/PracticePanel";
 export default function TodayPage() {
   const db = getDb();
   const today = todayKL();
-  const { goals, planItems } = linkOptions(db);
+  const { goals, planItems, projects } = linkOptions(db);
   const stats = dailyStats(db, today);
   const earlier = listUnfinishedBefore(db, today);
   const history = completionHistory(db, today, 30);
@@ -41,14 +41,14 @@ export default function TodayPage() {
           <HudPanel title="Today's tasks" icon={ListChecksIcon} index={4} className="min-w-0 @xl:col-span-2 @4xl:row-span-3">
             <div className="space-y-4">
               <QuickAdd scheduleToday />
-              <TaskList tasks={listTasksForDay(db, today)} goals={goals} planItems={planItems} empty="Nothing planned yet. Add your first task above." />
+              <TaskList tasks={listTasksForDay(db, today)} goals={goals} planItems={planItems} projects={projects} empty="Nothing planned yet. Add your first task above." />
               {earlier.length > 0 && (
                 <details open={earlier.length <= 5} className="hud-details group border-t border-border pt-4">
                   <summary className="mb-3 flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-warning">
                     <ChevronRightIcon aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
                     Unfinished from earlier days · {earlier.length}
                   </summary>
-                  <TaskList tasks={earlier} goals={goals} planItems={planItems} showSchedule />
+                  <TaskList tasks={earlier} goals={goals} planItems={planItems} projects={projects} showSchedule />
                 </details>
               )}
             </div>
