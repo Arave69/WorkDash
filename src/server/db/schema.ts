@@ -26,7 +26,7 @@ export const goals = sqliteTable("goals", {
 
 export const planItems = sqliteTable("plan_items", {
   id: id(),
-  kind: text("kind", { enum: ["skill", "certification", "project", "achievement"] }).notNull(),
+  kind: text("kind", { enum: ["skill", "certification", "achievement"] }).notNull(),
   title: text("title").notNull(),
   description: text("description"),
   status: text("status", { enum: ["planned", "in_progress", "done"] }).notNull().default("planned"),

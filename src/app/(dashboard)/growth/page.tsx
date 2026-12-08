@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { SproutIcon } from "lucide-react";
 import { navTabCls } from "@/lib/navTab";
 import { PillNav } from "@/components/ui/pill-nav";
@@ -13,6 +14,7 @@ import { PlanItemCard } from "@/components/growth/PlanItemCard";
 
 export default async function GrowthPage({ searchParams }: PageProps<"/growth">) {
   const raw = (await searchParams).kind;
+  if (raw === "project") redirect("/projects"); // old bookmarks: projects moved out of Growth
   const kind = PLAN_KINDS.find((k) => k === raw) ?? "skill";
   const db = getDb();
   const { goals } = linkOptions(db);

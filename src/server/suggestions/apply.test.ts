@@ -83,6 +83,12 @@ describe("suggestion applier", () => {
     expect(counts()).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
+  it("a pending plan_item.create of kind project is refused", () => {
+    const s = add({ type: "plan_item.create", payload: { kind: "project", title: "Old card" } });
+    expect(acceptSuggestion(db, s.id, 1)).toEqual({ status: "failed", error: "Stored suggestion is no longer valid" });
+    expect(counts()).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
   it("returns null for unknown ids", () => {
     const s = add({ type: "experience.create", payload: { company: "C", role: "R", startDate: "2020-01-01", bullets: ["b"] } });
     db.delete(chatMessages).run(); // cascades the suggestion away

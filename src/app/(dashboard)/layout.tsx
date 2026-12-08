@@ -8,6 +8,7 @@ import { ChatPanel } from "@/components/chat/ChatPanel";
 import { PanelSpotlight } from "@/components/layout/PanelSpotlight";
 import { getDb } from "@/server/db/client";
 import { countOpenToday } from "@/server/tasks/service";
+import { countCurrentProjects } from "@/server/projects/service";
 import { listRadar } from "@/server/radar/service";
 import { listLabs } from "@/server/lab/service";
 import { getProfile } from "@/server/resume/service";
@@ -27,6 +28,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         initialExpanded={(await cookies()).get(SIDEBAR_COOKIE)?.value === "expanded"}
         counts={{
           "/tasks": { n: countOpenToday(db, today), label: "open today" },
+          "/projects": { n: countCurrentProjects(db), label: "current" },
           "/radar": { n: listRadar(db, { status: "new" }).length, label: "new" },
           "/lab": { n: labCounts(listLabs(db)).active, label: "active" },
         }}

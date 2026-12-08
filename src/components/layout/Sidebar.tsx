@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Tooltip } from "radix-ui";
 import type { LucideIcon } from "lucide-react";
 import {
-  FileTextIcon, FlaskConicalIcon, ListChecksIcon, LockIcon, RadarIcon, SearchIcon, SparklesIcon, SproutIcon, SunIcon, TargetIcon, UserRoundIcon,
+  FileTextIcon, FlaskConicalIcon, FolderKanbanIcon, ListChecksIcon, LockIcon, RadarIcon, SearchIcon, SparklesIcon, SproutIcon, SunIcon, TargetIcon, UserRoundIcon,
 } from "lucide-react";
 import { lockAction } from "@/app/login/actions";
 import { useStored } from "@/components/chat/useStored";
@@ -43,8 +43,15 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
         subs: [
           { query: "kind=skill", label: "Skills", dot: "bg-brand", isDefault: true },
           { query: "kind=certification", label: "Certifications", dot: "bg-brand" },
-          { query: "kind=project", label: "Projects", dot: "bg-brand" },
           { query: "kind=achievement", label: "Achievements", dot: "bg-brand" },
+        ],
+      },
+      {
+        href: "/projects", label: "Projects", icon: FolderKanbanIcon,
+        subs: [
+          { query: "status=in_progress", label: "Current", dot: "bg-brand", isDefault: true },
+          { query: "status=done", label: "Done", dot: "bg-success" },
+          { query: "status=planned", label: "Planned", dot: "bg-text-muted" },
         ],
       },
       {
