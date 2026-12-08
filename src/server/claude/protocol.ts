@@ -17,7 +17,7 @@ const atLeastOne = (keys: string[]) => (p: Record<string, unknown>) => keys.some
 export const suggestionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("task.create"),
-    payload: z.object({ title, priority: priority.optional(), scheduledFor: date, estimateMin: estimateMin.optional(), goalId: ref, planItemId: ref }),
+    payload: z.object({ title, priority: priority.optional(), scheduledFor: date, estimateMin: estimateMin.optional(), goalId: ref, planItemId: ref, projectId: ref }),
   }),
   z.object({
     type: z.literal("task.update"),
@@ -60,7 +60,7 @@ export const suggestionSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("resume_bullet.create"),
-    payload: z.object({ text: bulletText, experienceId: ref, planItemId: ref, labId: ref }),
+    payload: z.object({ text: bulletText, experienceId: ref, planItemId: ref, projectId: ref, labId: ref }),
   }),
   z.object({
     type: z.literal("experience.create"),

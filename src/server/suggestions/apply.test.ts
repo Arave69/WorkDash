@@ -5,6 +5,7 @@ import { chatMessages, chatThreads, experiences, goals, labs, planItems, radarIt
 import { createGoal, deleteGoal } from "@/server/goals/service";
 import { createTask, listTasks } from "@/server/tasks/service";
 import { listBullets } from "@/server/resume/service";
+import { createProject } from "@/server/projects/service";
 import { acceptSuggestion, dismissSuggestion } from "./apply";
 
 let db: Db;
@@ -144,5 +145,54 @@ describe("suggestion applier", () => {
     const s = add({ type: "resume_bullet.create", payload: { text: "Cut query time 80%", labId: lab.id } });
     expect(acceptSuggestion(db, s.id, 1)).toEqual({ status: "accepted" });
     expect(db.select().from(resumeBullets).get()!.labId).toBe(lab.id);
+  });
+
+  it("task.create with projectId links the task", () => {
+    const p = createProject(db, { name: "Lakehouse" });
+    const s = add({ type: "task.create", payload: { title: "Write dbt tests", projectId: p.id } });
+    expect(acceptSuggestion(db, s.id, 1)).toEqual({ status: "accepted" });
+    expect(db.select().from(tasks).get()).toMatchObject({ title: "Write dbt tests", projectId: p.id, source: "ai" });
+  });
+
+  it("resume_bullet.create with projectId links the bullet", () => {
+    const p = createProject(db, { name: "Lakehouse" });
+    const s = add({ type: "resume_bullet.create", payload: { text: "Cut load time 40%", projectId: p.id } });
+    expect(acceptSuggestion(db, s.id, 1)).toEqual({ status: "accepted" });
+    expect(db.select().from(resumeBullets).get()!.projectId).toBe(p.id);
+  });
+
+  it("a missing projectId fails and writes nothing", () => {
+    const s = add({ type: "task.create", payload: { title: "x", projectId: "no-such-project" } });
+    const r = acceptSuggestion(db, s.id, 1);
+    expect(r).toMatchObject({ status: "failed" });
+    expect((r as { error: string }).error).toMatch(/project not found/i);
+    expect(counts()).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it("resume_bullet.create to a hidden project is refused", () => {
+    const p = createProject(db, { name: "Indkom NDA", hiddenFromClaude: true });
+    const s = add({ type: "resume_bullet.create", payload: { text: "Cut calc time 50%", projectId: p.id } });
+    const r = acceptSuggestion(db, s.id, 1);
+    expect(r).toMatchObject({ status: "failed" });
+    expect((r as { error: string }).error).toMatch(/hidden from Claude/);
+    expect(db.select().from(resumeBullets).all()).toHaveLength(0);
+    expect(counts()).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it("task.create to a hidden project is refused", () => {
+    const p = createProject(db, { name: "Indkom NDA", hiddenFromClaude: true });
+    const s = add({ type: "task.create", payload: { title: "Fix Indkom calc", projectId: p.id } });
+    const r = acceptSuggestion(db, s.id, 1);
+    expect((r as { error: string }).error).toMatch(/hidden from Claude/);
+    expect(counts()).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it("task.update on a task linked to a hidden project is refused", () => {
+    const p = createProject(db, { name: "Indkom NDA", hiddenFromClaude: true });
+    const t = createTask(db, { title: "Fix Indkom calc", projectId: p.id });
+    const s = add({ type: "task.update", payload: { id: t.id, status: "done", priority: 1 } });
+    const r = acceptSuggestion(db, s.id, 1);
+    expect((r as { error: string }).error).toMatch(/hidden from Claude/);
+    expect(db.select().from(tasks).where(eq(tasks.id, t.id)).get()).toEqual(t);
   });
 });
