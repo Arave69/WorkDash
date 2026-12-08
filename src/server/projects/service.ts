@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, inArray, max } from "drizzle-orm";
+import { and, asc, desc, eq, exists, getTableColumns, inArray, max, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "@/server/db/client";
 import {
@@ -7,12 +7,14 @@ import {
   projectSnippets,
   projectTags,
   projects,
+  snippetTags,
   snippets,
   tags,
   tasks,
   type Project,
   type ProjectEntry,
   type ProjectLink,
+  type ProjectStatus,
   type Snippet,
   type Tag,
   type Task,
@@ -209,4 +211,100 @@ export function linkSnippet(db: Db, projectId: string, snippetId: string): void 
 
 export function countCurrentProjects(db: Db): number {
   return db.select({ id: projects.id }).from(projects).where(eq(projects.status, "in_progress")).all().length;
+}
+
+export type ProjectSummary = { project: Project; tags: Tag[]; years: string | null; match: string | null };
+
+const year = (d: string) => d.slice(0, 4);
+
+export function yearsLabel(p: Pick<Project, "startDate" | "endDate" | "targetDate" | "status">): string | null {
+  const from = p.startDate ? year(p.startDate) : null;
+  const to = p.endDate ? year(p.endDate) : p.status === "in_progress" && from ? "now" : from;
+  if (!from) return to && to !== "now" ? to : null;
+  return to && to !== from ? `${from}–${to}` : from;
+}
+
+const escapeLike = (q: string) => q.replace(/[\\%_]/g, "\\$&");
+
+export function listProjects(db: Db, filter: { status?: ProjectStatus; q?: string; tagKey?: string }): ProjectSummary[] {
+  const where = [];
+  if (filter.status) where.push(eq(projects.status, filter.status));
+  if (filter.tagKey) {
+    where.push(
+      exists(
+        db
+          .select({ x: sql`1` })
+          .from(projectTags)
+          .innerJoin(tags, eq(tags.id, projectTags.tagId))
+          .where(and(eq(projectTags.projectId, projects.id), eq(tags.key, filter.tagKey))),
+      ),
+    );
+  }
+  const q = filter.q?.trim();
+  if (q) {
+    const pat = `%${escapeLike(q)}%`;
+    const like = (col: unknown) => sql`${col} LIKE ${pat} ESCAPE '\\'`;
+    where.push(
+      or(
+        like(projects.name),
+        like(projects.summary),
+        like(projects.context),
+        exists(
+          db
+            .select({ x: sql`1` })
+            .from(projectTags)
+            .innerJoin(tags, eq(tags.id, projectTags.tagId))
+            .where(and(eq(projectTags.projectId, projects.id), like(tags.name))),
+        ),
+        exists(
+          db
+            .select({ x: sql`1` })
+            .from(projectEntries)
+            .where(and(eq(projectEntries.projectId, projects.id), or(like(projectEntries.text), like(projectEntries.solution)))),
+        ),
+      )!,
+    );
+  }
+  const rows = db.select().from(projects).where(and(...where)).orderBy(desc(projects.updatedAt)).all();
+  const lq = q?.toLowerCase();
+  return rows.map((project) => {
+    const d = getProject(db, project.id)!;
+    const hit = lq
+      ? d.entries.find((e) => e.kind === "problem" && (e.text.toLowerCase().includes(lq) || e.solution?.toLowerCase().includes(lq)))
+      : undefined;
+    return { project, tags: d.tags, years: yearsLabel(project), match: hit?.text ?? null };
+  });
+}
+
+export function toolPage(db: Db, key: string) {
+  const tag = db.select().from(tags).where(eq(tags.key, key)).get();
+  if (!tag) return null;
+  const found = listProjects(db, { tagKey: key });
+  const starts = found.flatMap((s) => (s.project.startDate ? [s.project.startDate] : []));
+  const ends = found.flatMap((s) => [s.project.endDate ?? s.project.startDate].filter((x): x is string => !!x));
+  const years = yearsLabel({
+    startDate: starts.sort()[0] ?? null,
+    endDate: ends.sort().at(-1) ?? null,
+    targetDate: null,
+    status: found.some((s) => s.project.status === "in_progress" && !s.project.endDate) ? "in_progress" : "done",
+  });
+  const snips = db
+    .select(getTableColumns(snippets))
+    .from(snippetTags)
+    .innerJoin(snippets, eq(snippets.id, snippetTags.snippetId))
+    .where(eq(snippetTags.tagId, tag.id))
+    .orderBy(asc(snippets.title))
+    .all();
+  return { tag, projects: found, snippets: snips, years };
+}
+
+/** New planned project that reuses the source's context, tags and hidden flag. Snippet links come in phase 2. */
+export function startFrom(db: Db, sourceId: string, name: string): Project {
+  const src = getProject(db, sourceId);
+  if (!src) throw new Error(`Project ${sourceId} not found`);
+  return db.transaction(() => {
+    const p = createProject(db, { name, context: src.project.context, hiddenFromClaude: src.project.hiddenFromClaude });
+    setProjectTags(db, p.id, src.tags.map((t) => t.name));
+    return p;
+  });
 }
