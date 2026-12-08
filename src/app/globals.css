@@ -167,7 +167,8 @@
   }
 }
 
-/* Glass panel + boot animation. Stagger via inline --i.
+/* Glass panel + entrance. Panels rise in whenever they mount, so every page change replays it.
+   Stagger: inline --i where a page sets it (HudPanel), else the panel's place among its siblings, capped at 8.
    Padding is left to the component so Card keeps its own spacing. */
 @layer components {
   .hud-panel {
@@ -180,8 +181,8 @@
     border: 1px solid var(--cc-glass-edge);
     box-shadow: var(--cc-glass-rim), var(--cc-glass-depth);
     backdrop-filter: var(--cc-glass-blur);
-    animation: boot 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-    animation-delay: calc(var(--i, 0) * 50ms);
+    animation: boot 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation-delay: calc(var(--i, min(sibling-index() - 1, 8)) * 50ms);
     transition:
       border-color 0.25s,
       transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
@@ -225,6 +226,12 @@
     border: 1px solid var(--cc-glass-edge);
     box-shadow: var(--cc-glass-rim);
     backdrop-filter: var(--cc-glass-blur);
+  }
+  /* Page strips (title bars, empty states) rise in with the panels. Header and sidebar sit outside
+     <main> and stay put; a strip inside a panel rides along with it. */
+  main .hud-strip:not(.hud-panel .hud-strip) {
+    animation: boot 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation-delay: calc(var(--i, min(sibling-index() - 1, 8)) * 50ms);
   }
   /* Dialogs, menus and the chat panel: denser glass so text over the page stays legible. */
   .hud-overlay {
@@ -311,7 +318,7 @@
 }
 
 @keyframes boot {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes draw {
@@ -339,8 +346,8 @@
 .animate-fade { animation: fade 0.6s ease-out both; }
 .animate-ping-dot { animation: hud-ping 2s infinite; }
 
-/* Entrance motion is a once-per-session moment (see BOOT_ONCE in app/layout.tsx). */
-html[data-booted] .hud-panel,
+/* Data motion (line draw, bars, rings, fades, count-up) is a once-per-session moment (see BOOT_ONCE in app/layout.tsx).
+   Panels and page strips are not listed: they rise in on every page change. */
 html[data-booted] .animate-draw,
 html[data-booted] .animate-grow,
 html[data-booted] .animate-fade {
