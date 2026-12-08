@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { ulid } from "ulid";
 import { HORIZONS } from "../../lib/horizons"; // relative: drizzle-kit loads this file without the @/ alias
 
@@ -52,6 +52,7 @@ export const tasks = sqliteTable(
     timerStartedAt: integer("timer_started_at"),
     goalId: text("goal_id").references(() => goals.id, { onDelete: "set null" }),
     planItemId: text("plan_item_id").references(() => planItems.id, { onDelete: "set null" }),
+    projectId: text("project_id").references(() => projects.id, { onDelete: "set null" }),
     source: text("source", { enum: ["manual", "ai", "radar", "lab", "email"] }).notNull().default("manual"),
     completedAt: integer("completed_at"),
     ...timestamps,
@@ -96,6 +97,7 @@ export const resumeBullets = sqliteTable("resume_bullets", {
   status: text("status", { enum: ["draft", "final"] }).notNull().default("draft"),
   experienceId: text("experience_id").references(() => experiences.id, { onDelete: "set null" }),
   planItemId: text("plan_item_id").references(() => planItems.id, { onDelete: "set null" }),
+  projectId: text("project_id").references(() => projects.id, { onDelete: "set null" }),
   // FK to labs is added in Phase 3 when the labs table exists.
   labId: text("lab_id"),
   sortOrder: integer("sort_order").notNull().default(0),
@@ -201,6 +203,110 @@ export const labs = sqliteTable("labs", {
   ...timestamps,
 });
 
+export const projects = sqliteTable("projects", {
+  id: id(),
+  name: text("name").notNull(),
+  summary: text("summary"),
+  context: text("context"),
+  status: text("status", { enum: ["planned", "in_progress", "done"] }).notNull().default("planned"),
+  startDate: text("start_date"),
+  endDate: text("end_date"),
+  targetDate: text("target_date"),
+  goalId: text("goal_id").references(() => goals.id, { onDelete: "set null" }),
+  hiddenFromClaude: integer("hidden_from_claude", { mode: "boolean" }).notNull().default(false),
+  ...timestamps,
+});
+
+export const projectEntries = sqliteTable("project_entries", {
+  id: id(),
+  projectId: text("project_id")
+    .notNull()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["learning", "problem", "outcome"] }).notNull(),
+  text: text("text").notNull(),
+  // Problems only: the fix.
+  solution: text("solution"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  ...timestamps,
+});
+
+export const projectLinks = sqliteTable("project_links", {
+  id: id(),
+  projectId: text("project_id")
+    .notNull()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  url: text("url").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const snippets = sqliteTable("snippets", {
+  id: id(),
+  title: text("title").notNull(),
+  language: text("language"),
+  code: text("code").notNull(),
+  adaptNotes: text("adapt_notes"),
+  hiddenFromClaude: integer("hidden_from_claude", { mode: "boolean" }).notNull().default(false),
+  ...timestamps,
+});
+
+export const projectSnippets = sqliteTable(
+  "project_snippets",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    snippetId: text("snippet_id")
+      .notNull()
+      .references(() => snippets.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.snippetId] })],
+);
+
+// One tag list for projects and snippets; `key` is the lower-cased, trimmed name.
+export const tags = sqliteTable("tags", {
+  id: id(),
+  name: text("name").notNull(),
+  key: text("key").notNull().unique(),
+});
+
+export const projectTags = sqliteTable(
+  "project_tags",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    tagId: text("tag_id")
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.tagId] })],
+);
+
+export const snippetTags = sqliteTable(
+  "snippet_tags",
+  {
+    snippetId: text("snippet_id")
+      .notNull()
+      .references(() => snippets.id, { onDelete: "cascade" }),
+    tagId: text("tag_id")
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.snippetId, t.tagId] })],
+);
+
+// Which chats received a project's or snippet's content, so hiding can list them.
+export const claudeShares = sqliteTable("claude_shares", {
+  id: id(),
+  threadId: text("thread_id")
+    .notNull()
+    .references(() => chatThreads.id, { onDelete: "cascade" }),
+  projectId: text("project_id").references(() => projects.id, { onDelete: "cascade" }),
+  snippetId: text("snippet_id").references(() => snippets.id, { onDelete: "cascade" }),
+  createdAt: integer("created_at").notNull().$defaultFn(() => Date.now()),
+});
+
 export type Goal = typeof goals.$inferSelect;
 export type PlanItem = typeof planItems.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
@@ -215,3 +321,10 @@ export type Briefing = typeof briefings.$inferSelect;
 export type RadarItem = typeof radarItems.$inferSelect;
 export type RssFeed = typeof rssFeeds.$inferSelect;
 export type Lab = typeof labs.$inferSelect;
+export type Project = typeof projects.$inferSelect;
+export type ProjectStatus = Project["status"];
+export type ProjectEntry = typeof projectEntries.$inferSelect;
+export type EntryKind = ProjectEntry["kind"];
+export type ProjectLink = typeof projectLinks.$inferSelect;
+export type Snippet = typeof snippets.$inferSelect;
+export type Tag = typeof tags.$inferSelect;
