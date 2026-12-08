@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FlaskConicalIcon } from "lucide-react";
 import { HudPanel } from "@/components/ui/hud-panel";
 
 type Row = { href: string; label: string; detail: string };
@@ -24,12 +25,12 @@ export function PracticePanel({
     { href: "/resume", label: "Resume", detail: `${bullets} bullet${bullets === 1 ? "" : "s"}` },
   ];
   return (
-    <HudPanel title="Lab & growth" index={index} className={className}>
+    <HudPanel title="Lab & growth" icon={FlaskConicalIcon} index={index} className={className}>
       <ul className="divide-y divide-border">
         {rows.map((r) => (
           <li key={r.href}>
             <Link href={r.href} className="flex items-baseline gap-3 py-2 text-sm hover:text-brand">
-              <span className="w-16 shrink-0 font-hud text-xs uppercase tracking-widest text-brand">{r.label}</span>
+              <span className="w-16 shrink-0 text-xs font-medium text-brand">{r.label}</span>
               <span className="min-w-0 flex-1 text-text-muted tabular-nums">{r.detail}</span>
             </Link>
           </li>

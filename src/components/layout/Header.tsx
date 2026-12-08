@@ -1,9 +1,10 @@
-import { lockAction } from "@/app/login/actions";
-import { Button } from "@/components/ui/button";
 import { todayKL } from "@/lib/dates";
 import { ChatButton } from "@/components/chat/ChatButton";
+import { NavMenuButton } from "./Shell";
 import { StatusPill } from "./StatusPill";
+import { Shortcuts } from "./Shortcuts";
 
+/** Floating top strip. Lock lives in the sidebar footer; on phones the menu button opens the sidebar. */
 export function Header() {
   const label = new Date(`${todayKL()}T12:00:00Z`).toLocaleDateString("en-MY", {
     weekday: "long",
@@ -13,19 +14,14 @@ export function Header() {
     timeZone: "UTC",
   });
   return (
-    <header className="flex items-center justify-between border-b border-border bg-surface backdrop-blur-md px-4 py-3 md:px-6">
-      <div className="flex items-center gap-4">
-        <p className="font-hud text-xs tracking-[0.14em] text-text-muted uppercase">{label}</p>
-        <StatusPill />
-      </div>
-      <div aria-hidden className="mx-4 hidden h-px flex-1 bg-border md:block" />
-      <div className="flex items-center gap-2">
+    <header className="hud-strip mx-4 mt-3 flex items-center gap-3 px-3 py-2 md:mx-6 md:px-4">
+      <NavMenuButton />
+      <p className="min-w-0 truncate text-sm text-text-muted">{label}</p>
+      {/* Phones show the Claude status in the drawer's profile row instead. */}
+      <StatusPill className="hidden sm:flex" />
+      <div className="ml-auto flex items-center gap-2">
+        <Shortcuts />
         <ChatButton />
-        <form action={lockAction}>
-          <Button variant="ghost" size="sm" type="submit">
-            Lock
-          </Button>
-        </form>
       </div>
     </header>
   );

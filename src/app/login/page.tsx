@@ -8,7 +8,7 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <form action={action} className="w-full max-w-sm space-y-4 hud-panel p-6">
-        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Command Center</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Command Center</h1>
         <label className="block space-y-1 text-sm">
           <span className="text-text-muted">Passcode</span>
           <input
@@ -17,7 +17,7 @@ export default function LoginPage() {
             autoFocus
             required
             autoComplete="current-password"
-            className="w-full rounded-md border border-border bg-surface-2 px-3 py-2 outline-none focus:border-brand"
+            className="w-full rounded-lg border border-input bg-surface-2 px-3 py-2 outline-none focus:border-brand"
           />
         </label>
         {error && (
@@ -27,7 +27,7 @@ export default function LoginPage() {
         )}
         <button
           disabled={pending}
-          className="w-full rounded-md bg-brand px-3 py-2 font-medium text-bg disabled:opacity-60"
+          className="w-full rounded-lg bg-brand px-3 py-2 font-medium text-bg disabled:opacity-60"
         >
           {pending ? "Checking…" : "Unlock"}
         </button>

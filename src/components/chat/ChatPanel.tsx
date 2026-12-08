@@ -178,7 +178,7 @@ export function ChatPanel() {
       aria-label="Chat"
       aria-hidden={!open}
       className={cn(
-        "fixed inset-y-0 right-0 z-40 flex max-w-full flex-col border-l border-border bg-overlay shadow-xl transition-transform",
+        "fixed inset-y-0 right-0 z-40 flex max-w-full flex-col border-l border-border bg-overlay shadow-xl backdrop-blur-2xl transition-transform",
         open ? "translate-x-0" : "pointer-events-none translate-x-full",
       )}
       style={{ width: full ? "100%" : width }}

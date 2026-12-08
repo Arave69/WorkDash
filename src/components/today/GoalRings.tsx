@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TargetIcon } from "lucide-react";
 import type { GoalWithProgress } from "@/server/goals/service";
 import { dueClass } from "@/lib/due";
 import { HudPanel } from "@/components/ui/hud-panel";
@@ -8,6 +9,7 @@ export function GoalRings({ goals, today, index, className }: { goals: GoalWithP
   return (
     <HudPanel
       title="Goals"
+      icon={TargetIcon}
       index={index}
       className={className}
       action={
@@ -27,7 +29,7 @@ export function GoalRings({ goals, today, index, className }: { goals: GoalWithP
                 <Link href={`/goals?horizon=${g.horizon}`} className="truncate hover:text-brand hover:underline">
                   {g.title}
                 </Link>
-                <span className="font-hud text-text-muted">{g.progress}%</span>
+                <span className="text-text-muted tabular-nums">{g.progress}%</span>
               </div>
               {g.targetDate && <p className={`text-xs ${dueClass(g.targetDate, today)}`}>Target {g.targetDate}</p>}
             </div>

@@ -1,11 +1,14 @@
 import Link from "next/link";
+import { ListChecksIcon } from "lucide-react";
+import { navTabCls } from "@/lib/navTab";
+import { PillNav } from "@/components/ui/pill-nav";
+import { PageTitle } from "@/components/ui/page-title";
 import { getDb } from "@/server/db/client";
 import { listTasks, type TaskStatus } from "@/server/tasks/service";
 import { linkOptions } from "@/server/options";
 import { QuickAdd } from "@/components/tasks/QuickAdd";
 import { EmailImportDialog } from "@/components/tasks/EmailImportDialog";
 import { TaskList } from "@/components/tasks/TaskList";
-import { cn } from "@/lib/utils";
 import { monthRange, todayKL, weekRange } from "@/lib/dates";
 
 const FILTERS: { key: TaskStatus | "all"; label: string }[] = [
@@ -30,7 +33,7 @@ function href(status: string | undefined, period: Period) {
   return s ? `/tasks?${s}` : "/tasks";
 }
 
-const linkCls = (active: boolean) => cn("rounded-md px-3 py-1.5 text-sm text-text-muted hover:bg-surface-2", active && "bg-surface-2 text-brand");
+const linkCls = navTabCls;
 
 export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
   const params = await searchParams;
@@ -44,7 +47,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
   return (
     <div className="space-y-4">
       <div className="hud-strip space-y-3 p-3">
-        <h1 className="font-hud text-xl uppercase tracking-[0.14em]">Tasks</h1>
+        <PageTitle icon={ListChecksIcon}>Tasks</PageTitle>
         <div className="flex items-start gap-2">
           <div className="flex-1">
             {/* A quick-added task is "to do" with no date: these filters don't show it. */}
@@ -53,7 +56,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
           <EmailImportDialog />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <nav aria-label="Filter by status" className="flex flex-wrap gap-1">
+          <PillNav label="Filter by status">
             {FILTERS.map((f) => {
               const active = (status ?? "all") === f.key;
               return (
@@ -62,14 +65,14 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
                 </Link>
               );
             })}
-          </nav>
-          <nav aria-label="Filter by period" className="flex flex-wrap gap-1">
+          </PillNav>
+          <PillNav label="Filter by period">
             {PERIODS.map((p) => (
               <Link key={p.key} href={href(status, p.key)} aria-current={period === p.key ? "page" : undefined} className={linkCls(period === p.key)}>
                 {p.label}
               </Link>
             ))}
-          </nav>
+          </PillNav>
         </div>
         {range && (
           <p className="text-xs text-text-muted">
