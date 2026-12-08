@@ -13,7 +13,7 @@ import { ProjectSearch } from "@/components/projects/ProjectSearch";
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
-export default async function ProjectsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function ProjectsPage({ searchParams }: PageProps<"/projects">) {
   const sp = await searchParams;
   const status = PROJECT_STATUSES.find((s) => s === first(sp.status)) ?? "in_progress";
   const q = first(sp.q).trim();
