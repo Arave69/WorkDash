@@ -44,6 +44,15 @@ describe("finding projects", () => {
     expect(listProjects(db, { q: "COST TOOL" })).toHaveLength(1);
   });
 
+  it("search folds non-ASCII case both ways", () => {
+    const a = createProject(db, { name: "CAFÉ Dashboard" });
+    const b = createProject(db, { name: "Other", summary: "un café noir" });
+    addEntry(db, b.id, { kind: "problem", text: "ÉCHEC réseau", solution: "x" });
+    expect(listProjects(db, { q: "café" }).map((r) => r.project.id).sort()).toEqual([a.id, b.id].sort());
+    expect(listProjects(db, { q: "CAFÉ" })).toHaveLength(2);
+    expect(listProjects(db, { q: "échec" })[0].match).toBe("ÉCHEC réseau");
+  });
+
   it("status and tag filters combine", () => {
     const a = createProject(db, { name: "A", status: "done" });
     const b = createProject(db, { name: "B", status: "in_progress" });

@@ -17,7 +17,12 @@ export function projectMarkdown(d: ProjectDetail, opts: { includeCode: boolean }
   section("Links", d.links.map((l) => `- [${l.label}](${l.url})`));
   section(
     "Code",
-    d.snippets.map((s) => (opts.includeCode ? `### ${s.title}\n\n\`\`\`${s.language ?? ""}\n${s.code}\n\`\`\`` : `- ${s.title}`)),
+    d.snippets.map((s) => {
+      if (!opts.includeCode) return `- ${s.title}`;
+      // Fence longer than any backtick run inside the code, so embedded fences cannot close it early.
+      const fence = "`".repeat(Math.max(3, ...(s.code.match(/`+/g) ?? []).map((r) => r.length + 1)));
+      return `### ${s.title}\n\n${fence}${s.language ?? ""}\n${s.code}\n${fence}`;
+    }),
   );
   return out.join("\n\n") + "\n";
 }

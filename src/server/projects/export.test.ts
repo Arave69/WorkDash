@@ -44,6 +44,16 @@ describe("projectMarkdown", () => {
     expect(projectMarkdown(d, { includeCode: true })).toContain("```python\nprint(1)\n```");
   });
 
+  it("uses a longer fence when the code contains a fence", () => {
+    const p = createProject(db, { name: "Docs" });
+    const code = "# T\n```js\nx\n```\n";
+    const s = db.insert(snippets).values({ title: "Readme", language: "markdown", code }).returning().get();
+    linkSnippet(db, p.id, s.id);
+    const md = projectMarkdown(getProject(db, p.id)!, { includeCode: true });
+    expect(md).toContain("````markdown\n" + code + "\n````");
+    expect(md.match(/^`{4,}/gm)).toHaveLength(2);
+  });
+
   it("omits empty sections", () => {
     const p = createProject(db, { name: "Bare" });
     const md = projectMarkdown(getProject(db, p.id)!, { includeCode: true });

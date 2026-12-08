@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, getTableColumns, inArray, max, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, getTableColumns, inArray, max, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "@/server/db/client";
 import {
@@ -224,8 +224,6 @@ export function yearsLabel(p: Pick<Project, "startDate" | "endDate" | "targetDat
   return to && to !== from ? `${from}–${to}` : from;
 }
 
-const escapeLike = (q: string) => q.replace(/[\\%_]/g, "\\$&");
-
 export function listProjects(db: Db, filter: { status?: ProjectStatus; q?: string; tagKey?: string }): ProjectSummary[] {
   const where = [];
   if (filter.status) where.push(eq(projects.status, filter.status));
@@ -240,40 +238,24 @@ export function listProjects(db: Db, filter: { status?: ProjectStatus; q?: strin
       ),
     );
   }
-  const q = filter.q?.trim();
-  if (q) {
-    const pat = `%${escapeLike(q)}%`;
-    const like = (col: unknown) => sql`${col} LIKE ${pat} ESCAPE '\\'`;
-    where.push(
-      or(
-        like(projects.name),
-        like(projects.summary),
-        like(projects.context),
-        exists(
-          db
-            .select({ x: sql`1` })
-            .from(projectTags)
-            .innerJoin(tags, eq(tags.id, projectTags.tagId))
-            .where(and(eq(projectTags.projectId, projects.id), like(tags.name))),
-        ),
-        exists(
-          db
-            .select({ x: sql`1` })
-            .from(projectEntries)
-            .where(and(eq(projectEntries.projectId, projects.id), or(like(projectEntries.text), like(projectEntries.solution)))),
-        ),
-      )!,
-    );
-  }
+  // Matched in JS: SQLite LIKE only folds ASCII case, so it would miss "CAFÉ" for "café". Fine at personal-DB scale.
+  const q = filter.q?.trim().toLowerCase();
   const rows = db.select().from(projects).where(and(...where)).orderBy(desc(projects.updatedAt)).all();
-  const lq = q?.toLowerCase();
-  return rows.map((project) => {
+  const out: ProjectSummary[] = [];
+  for (const project of rows) {
     const d = getProject(db, project.id)!;
-    const hit = lq
-      ? d.entries.find((e) => e.kind === "problem" && (e.text.toLowerCase().includes(lq) || e.solution?.toLowerCase().includes(lq)))
-      : undefined;
-    return { project, tags: d.tags, years: yearsLabel(project), match: hit?.text ?? null };
-  });
+    let match: string | null = null;
+    if (q) {
+      const has = (s: string | null | undefined) => !!s && s.toLowerCase().includes(q);
+      const hit = d.entries.find((e) => e.kind === "problem" && (has(e.text) || has(e.solution)));
+      const found =
+        has(project.name) || has(project.summary) || has(project.context) || d.tags.some((t) => has(t.name)) || d.entries.some((e) => has(e.text) || has(e.solution));
+      if (!found) continue;
+      match = hit?.text ?? null;
+    }
+    out.push({ project, tags: d.tags, years: yearsLabel(project), match });
+  }
+  return out;
 }
 
 export function toolPage(db: Db, key: string) {
