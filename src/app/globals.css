@@ -4,8 +4,8 @@
 
 /* ============================================================
    THEME — edit here to restyle the whole app.
-   Soft dark glass: a deep canvas with a faint grid and slow ambient
-   glows behind frosted panels. Cyan is the single accent; headings and
+   Soft dark glass: a deep canvas (the citadel art, blurred and dimmed),
+   a faint grid and slow ambient glows behind frosted panels. Cyan is the single accent; headings and
    big numbers are soft off-white, labels muted slate. Never pure white.
    ============================================================ */
 :root {
@@ -31,7 +31,7 @@
   --cc-glass-edge: rgba(255,255,255,0.11);
   --cc-glass-rim: inset 0 1px 0 rgba(255,255,255,0.07);
   --cc-glass-depth: 0 12px 32px rgba(0,0,0,0.4);
-  --cc-glass-blur: blur(20px) saturate(140%);
+  --cc-glass-blur: blur(20px) saturate(140%) brightness(0.6); /* brightness dims the citadel behind text */
 
   --radius: 0.625rem;
 
@@ -145,6 +145,20 @@
       radial-gradient(28% 26% at 80% 78%, rgba(124,108,240,0.10), transparent 70%),
       radial-gradient(22% 22% at 72% 20%, rgba(56,128,220,0.07), transparent 70%);
     animation: drift 60s ease-in-out infinite alternate;
+  }
+  /* Citadel art in soft focus, like a photo behind the glass. With the glass dimming what it shows
+     (--cc-glass-blur), muted text on a panel keeps 4.5:1 even over the bright sky.
+     Local-only (public/local is gitignored); if missing, the plain canvas shows. */
+  html::before {
+    content: "";
+    position: fixed;
+    inset: -64px; /* past the edges, so the blur never fades them */
+    z-index: -3;
+    pointer-events: none;
+    background:
+      linear-gradient(rgba(9,11,16,0.5), rgba(9,11,16,0.5)),
+      url("/local/citadel.jpg") center / cover no-repeat;
+    filter: blur(28px) brightness(0.6) saturate(0.85);
   }
   h1, h2, h3 {
     color: var(--cc-heading);
