@@ -3,11 +3,12 @@ import { createDb } from "@/server/db/client";
 import { createEmailTasks, createTask } from "@/server/tasks/service";
 import { createGoal, updateGoal } from "@/server/goals/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
+import { createProject, updateProject } from "@/server/projects/service";
 import { labs } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
 import { buildContext } from "./context";
 import { systemPrompt } from "./prompts";
-import { DRAFT_BULLETS_PROMPT } from "@/lib/prompts";
+import { DRAFT_BULLETS_PROMPT, DRAFT_PROJECT_BULLETS_PROMPT } from "@/lib/prompts";
 
 const today = "2026-12-02";
 
@@ -51,6 +52,77 @@ describe("buildContext", () => {
     const ctx = buildContext(db, today);
     expect(ctx.length).toBeLessThanOrEqual(8000);
     expect(ctx.endsWith("…(truncated)")).toBe(true);
+  });
+});
+
+describe("buildContext projects", () => {
+  const section = (ctx: string) => ctx.match(/CURRENT PROJECTS\n[\s\S]*?(?=\n\n|$)/)?.[0] ?? "";
+
+  it("lists current visible projects", () => {
+    const { db } = seed();
+    const a = createProject(db, { name: "Lakehouse", status: "in_progress", startDate: "2024-03-01" });
+    const b = createProject(db, { name: "No dates", status: "in_progress" });
+    createProject(db, { name: "Someday idea", status: "planned" });
+    createProject(db, { name: "Shipped thing", status: "done", startDate: "2022-01-01", endDate: "2023-01-01" });
+    const ctx = buildContext(db, today);
+    expect(ctx).toContain("CURRENT PROJECTS\n");
+    expect(ctx).toContain(`[${a.id}] Lakehouse (Current, 2024–now)`);
+    expect(ctx).toContain(`[${b.id}] No dates (Current)`);
+    expect(ctx).not.toContain("Someday idea");
+    expect(ctx).not.toContain("Shipped thing");
+    updateProject(db, b.id, { name: "Two" + String.fromCharCode(10) + "lines" });
+    expect(buildContext(db, today)).toContain(`[${b.id}] Two lines (Current)`);
+  });
+
+  it("omits the section when no project is current and visible", () => {
+    const { db } = seed();
+    createProject(db, { name: "Someday idea", status: "planned" });
+    expect(buildContext(db, today)).not.toContain("CURRENT PROJECTS");
+  });
+
+  it("leaves out hidden projects and tasks linked to them", () => {
+    const { db, task } = seed();
+    const p = createProject(db, { name: "Indkom NDA", status: "in_progress", hiddenFromClaude: true });
+    createTask(db, { title: "Fix Indkom calc", scheduledFor: today, projectId: p.id });
+    const ctx = buildContext(db, today);
+    expect(ctx).toContain(task.title);
+    expect(ctx).not.toContain("Indkom NDA");
+    expect(ctx).not.toContain("Fix Indkom calc");
+    expect(ctx).not.toContain(p.id);
+  });
+
+  it("drops a task once its project is hidden", () => {
+    const { db } = seed();
+    const p = createProject(db, { name: "Client X", status: "in_progress" });
+    createTask(db, { title: "Client X report", scheduledFor: today, projectId: p.id });
+    expect(buildContext(db, today)).toContain("Client X report");
+    updateProject(db, p.id, { hiddenFromClaude: true });
+    const ctx = buildContext(db, today);
+    expect(ctx).not.toContain("Client X");
+    expect(ctx).not.toContain(p.id);
+  });
+
+  it("project section cannot crowd out tasks", () => {
+    const { db, task } = seed();
+    for (let i = 0; i < 40; i++) createProject(db, { name: `Project ${i} ${"with a very long name ".repeat(8)}`.trim(), status: "in_progress" });
+    const ctx = buildContext(db, today);
+    expect(ctx).toContain(`[${task.id}] Fix ETL job`);
+    const s = section(ctx);
+    expect(s).toMatch(/^CURRENT PROJECTS\n\[/);
+    expect(s.length).toBeLessThanOrEqual(1500);
+    expect(s.split("\n").slice(1).every((l) => l.endsWith("(Current)"))).toBe(true); // whole lines only
+  });
+});
+
+describe("DRAFT_PROJECT_BULLETS_PROMPT", () => {
+  it("names the project, its id, its outcomes and asks for resume_bullet.create with projectId", () => {
+    const p = DRAFT_PROJECT_BULLETS_PROMPT({ id: "pr1", name: "Lakehouse", summary: "Moved ETL to dbt" }, ["Cut load time 40%"]);
+    expect(p).toContain("Lakehouse");
+    expect(p).toContain("Moved ETL to dbt");
+    expect(p).toContain("Cut load time 40%");
+    expect(p).toContain("2–3");
+    expect(p).toContain(`resume_bullet.create suggestion with projectId "pr1"`);
+    expect(p).toContain("Don't invent numbers");
   });
 });
 

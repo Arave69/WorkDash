@@ -22,6 +22,20 @@
       "when": 1796279550361,
       "tag": "0002_same_eternals",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796721910055,
+      "tag": "0003_mean_archangel",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796721917808,
+      "tag": "0004_move_growth_projects",
+      "breakpoints": true
     }
   ]
 }

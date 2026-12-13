@@ -32,6 +32,7 @@ export const educationInput = z.object({
 export const bulletInput = z.object({
   text: z.string().trim().min(1).max(500),
   experienceId: idInput.nullable().optional(),
+  projectId: idInput.nullable().optional(),
 });
 
 export const bulletPatchInput = z

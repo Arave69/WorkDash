@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
-import { experiences, goals, labs, planItems, radarItems, suggestions, tasks, type SuggestionRow } from "@/server/db/schema";
+import { experiences, goals, labs, planItems, projects, radarItems, suggestions, tasks, type SuggestionRow } from "@/server/db/schema";
 import { suggestionSchema, type Suggestion } from "@/server/claude/protocol";
 import { createTask, setTaskStatus, updateTask } from "@/server/tasks/service";
 import { createGoal } from "@/server/goals/service";
@@ -8,10 +8,11 @@ import { createPlanItem, updatePlanItem } from "@/server/growth/service";
 import { createBullet, createExperience } from "@/server/resume/service";
 import { normalizeUrl } from "@/server/radar/url";
 import { radarTaskInput } from "@/server/radar/task";
+import { isProjectVisible } from "@/server/projects/service";
 
 type Tx = Db; // transaction handle shares the Db query API
 
-const TABLES = { goal: goals, task: tasks, "plan item": planItems, experience: experiences, lab: labs } as const;
+const TABLES = { goal: goals, task: tasks, "plan item": planItems, experience: experiences, lab: labs, project: projects } as const;
 
 function need(db: Tx, what: keyof typeof TABLES, id: string | null | undefined): void {
   if (id == null) return;
@@ -21,6 +22,14 @@ function need(db: Tx, what: keyof typeof TABLES, id: string | null | undefined):
   }
 }
 
+/** A card may not write into, or change records of, a project hidden from Claude. */
+function needVisibleProject(db: Tx, id: string | null | undefined): void {
+  need(db, "project", id);
+  if (id == null) return;
+  const p = db.select({ hiddenFromClaude: projects.hiddenFromClaude }).from(projects).where(eq(projects.id, id)).get()!;
+  if (!isProjectVisible(p)) throw new Error("Project is hidden from Claude");
+}
+
 /** The only code path where a suggestion changes data. Throws on any problem; caller rolls back. */
 function apply(db: Tx, s: Suggestion, nowMs: number): void {
   switch (s.type) {
@@ -28,12 +37,14 @@ function apply(db: Tx, s: Suggestion, nowMs: number): void {
       const p = s.payload;
       need(db, "goal", p.goalId);
       need(db, "plan item", p.planItemId);
+      needVisibleProject(db, p.projectId);
       createTask(db, { ...p, source: "ai", priority: p.priority as 1 | 2 | 3 | undefined });
       return;
     }
     case "task.update": {
       const { id, status, ...patch } = s.payload;
       need(db, "task", id);
+      needVisibleProject(db, db.select({ projectId: tasks.projectId }).from(tasks).where(eq(tasks.id, id)).get()!.projectId);
       if (Object.keys(patch).length) updateTask(db, id, patch as Parameters<typeof updateTask>[2]);
       if (status) setTaskStatus(db, id, status, nowMs);
       return;
@@ -57,6 +68,7 @@ function apply(db: Tx, s: Suggestion, nowMs: number): void {
     case "resume_bullet.create":
       need(db, "experience", s.payload.experienceId);
       need(db, "plan item", s.payload.planItemId);
+      needVisibleProject(db, s.payload.projectId);
       need(db, "lab", s.payload.labId);
       createBullet(db, s.payload);
       return;

@@ -6,12 +6,14 @@ export function TaskList({
   tasks,
   goals,
   planItems,
+  projects,
   showSchedule,
   empty = "No tasks yet.",
 }: {
   tasks: Task[];
   goals: Option[];
   planItems: Option[];
+  projects: Option[];
   showSchedule?: boolean;
   empty?: string;
 }) {
@@ -19,7 +21,7 @@ export function TaskList({
   return (
     <ul className="space-y-2">
       {tasks.map((t) => (
-        <TaskRow key={t.id} task={t} goals={goals} planItems={planItems} showSchedule={showSchedule} />
+        <TaskRow key={t.id} task={t} goals={goals} planItems={planItems} projects={projects} showSchedule={showSchedule} />
       ))}
     </ul>
   );

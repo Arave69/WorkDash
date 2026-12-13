@@ -5,13 +5,21 @@ import { HORIZON_LABEL } from "@/lib/horizons";
 
 /** Current values the card needs to show "before → after". Built server-side, passed to the client. */
 export type Lookup = {
-  tasks: Map<string, Pick<Task, "title" | "priority" | "status" | "scheduledFor" | "estimateMin">>;
+  tasks: Map<string, Pick<Task, "title" | "priority" | "status" | "scheduledFor" | "estimateMin" | "projectId">>;
   goals: Map<string, string>;
   planItems: Map<string, Pick<PlanItem, "title" | "status" | "targetDate">>;
   experiences: Map<string, string>;
+  /** Every project: its name when visible to Claude, null when hidden. */
+  projects: Map<string, string | null>;
 };
 
 const GONE = "(deleted item)";
+const isHidden = (lookup: Lookup, projectId: string | null | undefined) => projectId != null && lookup.projects.get(projectId) === null;
+function projectLine(lookup: Lookup, projectId: string | null | undefined): string {
+  if (projectId == null) return "";
+  const name = lookup.projects.get(projectId);
+  return `Project: ${name === undefined ? "removed" : (name ?? "hidden from Claude")}`;
+}
 const STATUS: Record<string, string> = { todo: "To do", in_progress: "In progress", done: "Done", planned: "Planned" };
 const label = (s: string | null | undefined) => (s ? (STATUS[s] ?? s) : "—");
 const est = (m: number | null | undefined) => (m ? fmtMin(m) : "—");
@@ -32,6 +40,7 @@ export function describeSuggestion(s: Suggestion, lookup: Lookup): { title: stri
           p.estimateMin ? `Estimate ${fmtMin(p.estimateMin)}` : "",
           p.scheduledFor ? `Scheduled ${p.scheduledFor}` : "",
           p.goalId ? `Goal: ${lookup.goals.get(p.goalId) ?? GONE}` : "",
+          projectLine(lookup, p.projectId),
         ].filter(Boolean),
       };
     }
@@ -39,7 +48,7 @@ export function describeSuggestion(s: Suggestion, lookup: Lookup): { title: stri
       const p = s.payload;
       const t = lookup.tasks.get(p.id);
       return {
-        title: `Update task "${t?.title ?? GONE}"`,
+        title: isHidden(lookup, t?.projectId) ? "Update a task in a hidden project" : `Update task "${t?.title ?? GONE}"`,
         lines: [
           ...change("Priority", t?.priority ?? null, p.priority, (v) => (v ? `P${v}` : "—")),
           ...change("Status", t?.status ?? null, p.status, label),
@@ -83,7 +92,7 @@ export function describeSuggestion(s: Suggestion, lookup: Lookup): { title: stri
     case "resume_bullet.create": {
       const p = s.payload;
       const under = p.experienceId ? (lookup.experiences.get(p.experienceId) ?? GONE) : "Unassigned drafts";
-      return { title: "Add resume bullet (draft)", lines: [p.text, `Under: ${under}`] };
+      return { title: "Add resume bullet (draft)", lines: [p.text, `Under: ${under}`, projectLine(lookup, p.projectId)].filter(Boolean) };
     }
     case "experience.create": {
       const p = s.payload;

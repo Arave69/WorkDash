@@ -2,11 +2,11 @@
 
 import { getDb } from "@/server/db/client";
 import { requireSession } from "@/server/auth/require";
-import { experiences, goals, planItems, tasks } from "@/server/db/schema";
 import { suggestionSchema } from "@/server/claude/protocol";
 import { idInput } from "@/server/tasks/schemas";
 import { deleteThread, listMessages, listThreads } from "./service";
-import { describeSuggestion, type Lookup } from "./describe";
+import { describeSuggestion } from "./describe";
+import { buildLookup } from "./lookup";
 import type { CardView, MessageView, ThreadSummary } from "./views";
 
 export async function listThreadsAction(): Promise<ThreadSummary[]> {
@@ -18,12 +18,7 @@ export async function getThreadAction(threadId: string): Promise<MessageView[]> 
   await requireSession();
   const db = getDb();
   const msgs = listMessages(db, idInput.parse(threadId));
-  const lookup: Lookup = {
-    tasks: new Map(db.select().from(tasks).all().map((t) => [t.id, t])),
-    goals: new Map(db.select().from(goals).all().map((g) => [g.id, g.title])),
-    planItems: new Map(db.select().from(planItems).all().map((p) => [p.id, p])),
-    experiences: new Map(db.select().from(experiences).all().map((e) => [e.id, `${e.role} at ${e.company}`])),
-  };
+  const lookup = buildLookup(db);
   return msgs.map((m) => ({
     id: m.id,
     role: m.role,

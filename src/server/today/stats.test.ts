@@ -18,7 +18,7 @@ describe("today stats", () => {
         { kind: "skill", status: "in_progress" },
         { kind: "certification", status: "in_progress" },
         { kind: "certification", status: "done" },
-        { kind: "project", status: "done" },
+        { kind: "achievement", status: "done" },
       ]),
     ).toEqual({ inProgress: 2, certsDone: 1 });
   });

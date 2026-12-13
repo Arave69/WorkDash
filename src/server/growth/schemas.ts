@@ -1,12 +1,11 @@
 import { z } from "zod";
 import { dateInput, idInput } from "@/server/tasks/schemas";
 
-export const PLAN_KINDS = ["skill", "certification", "project", "achievement"] as const;
+export const PLAN_KINDS = ["skill", "certification", "achievement"] as const;
 
 export const KIND_LABEL: Record<(typeof PLAN_KINDS)[number], string> = {
   skill: "Skill",
   certification: "Certification",
-  project: "Project",
   achievement: "Achievement",
 };
 

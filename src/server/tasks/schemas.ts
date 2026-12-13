@@ -14,6 +14,7 @@ export const taskPatchInput = z
     actualMin: z.number().int().min(0).max(100_000),
     goalId: idInput.nullable(),
     planItemId: idInput.nullable(),
+    projectId: idInput.nullable(),
   })
   .partial();
 

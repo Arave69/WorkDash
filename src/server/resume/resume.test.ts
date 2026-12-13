@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/server/db/client";
 import { resumeBullets } from "@/server/db/schema";
+import { createProject } from "@/server/projects/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
 import {
   countBullets,
@@ -19,6 +20,11 @@ describe("resume service", () => {
   let db: Db;
   beforeEach(() => {
     db = createDb(":memory:");
+  });
+
+  it("createBullet stores projectId", () => {
+    const p = createProject(db, { name: "Pipeline" });
+    expect(createBullet(db, { text: "Shipped it", projectId: p.id }).projectId).toBe(p.id);
   });
 
   it("deleting an experience keeps its bullets as unassigned drafts", () => {

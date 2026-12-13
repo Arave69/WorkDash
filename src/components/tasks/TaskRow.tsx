@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { EllipsisIcon, PlayIcon, SquareIcon } from "lucide-react";
 import type { Task } from "@/server/db/schema";
@@ -32,13 +33,14 @@ function Elapsed({ since }: { since: number }) {
 
 const rowCls = "flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2 backdrop-blur-md";
 
-export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; goals: Option[]; planItems: Option[]; showSchedule?: boolean }) {
+export function TaskRow({ task, goals, planItems, projects, showSchedule }: { task: Task; goals: Option[]; planItems: Option[]; projects: Option[]; showSchedule?: boolean }) {
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
   const removal = useUndoable(() => deleteTaskAction(task.id));
   const done = task.status === "done";
   const running = task.timerStartedAt != null;
   const today = todayKL();
+  const project = projects.find((p) => p.id === task.projectId);
 
   if (removal.state !== "idle") {
     return (
@@ -72,6 +74,14 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
           {task.actualMin > 0 && ` · actual ${fmtMin(task.actualMin)}`}
           {task.status === "in_progress" && " · in progress"}
           {task.source === "email" && " · from email"}
+          {project && (
+            <>
+              {" · "}
+              <Link href={`/projects/${project.id}`} className="text-brand underline-offset-2 hover:underline">
+                {project.title}
+              </Link>
+            </>
+          )}
           {showSchedule && task.scheduledFor && ` · ${task.scheduledFor === today ? "today" : task.scheduledFor}`}
           {task.dueDate && (
             <span className={done ? "" : dueClass(task.dueDate, today, 2)}>
@@ -113,7 +123,7 @@ export function TaskRow({ task, goals, planItems, showSchedule }: { task: Task; 
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <TaskEditDialog task={task} goals={goals} planItems={planItems} open={editing} onOpenChange={setEditing} />
+        <TaskEditDialog task={task} goals={goals} planItems={planItems} projects={projects} open={editing} onOpenChange={setEditing} />
       </div>
     </li>
   );

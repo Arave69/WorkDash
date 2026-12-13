@@ -96,7 +96,7 @@ export function countBullets(db: Db): number {
 
 export function createBullet(
   db: Db,
-  input: { text: string; experienceId?: string | null; planItemId?: string | null; labId?: string | null },
+  input: { text: string; experienceId?: string | null; planItemId?: string | null; projectId?: string | null; labId?: string | null },
 ): ResumeBullet {
   const experienceId = input.experienceId ?? null;
   const { max } = db

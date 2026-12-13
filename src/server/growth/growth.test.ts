@@ -23,7 +23,7 @@ describe("growth service", () => {
 
   it("lists by kind", () => {
     createPlanItem(db, { kind: "skill", title: "dbt" });
-    createPlanItem(db, { kind: "project", title: "Dashboard" });
+    createPlanItem(db, { kind: "achievement", title: "Dashboard" });
     expect(listPlanItems(db, "skill").map((p) => p.title)).toEqual(["dbt"]);
     expect(listPlanItems(db)).toHaveLength(2);
   });
@@ -36,7 +36,8 @@ describe("growth service", () => {
 });
 
 describe("planItemInput", () => {
-  const base = { kind: "project", title: "Dashboard" } as const;
+  it("rejects kind project", () => expect(planItemInput.safeParse({ kind: "project", title: "x" }).success).toBe(false));
+  const base = { kind: "achievement", title: "Dashboard" } as const;
   it("accepts an https url", () => expect(planItemInput.safeParse({ ...base, url: "https://github.com/x" }).success).toBe(true));
   it("rejects a javascript: url", () => expect(planItemInput.safeParse({ ...base, url: "javascript:alert(1)" }).success).toBe(false));
   it("rejects a non-url", () => expect(planItemInput.safeParse({ ...base, url: "not a url" }).success).toBe(false));
