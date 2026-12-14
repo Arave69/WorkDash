@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { useClaudeStatus } from "./StatusPill";
 
 /** A filter inside a section; `query` is one key=value, `isDefault` is what the page shows without it. */
-type Sub = { query: string; label: string; dot: string; isDefault?: boolean };
+type Sub = { query: string; label: string; dot: string; isDefault?: boolean; href?: string };
 type NavItem = { href: string; label: string; icon: LucideIcon; subs?: Sub[] };
 
 export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
@@ -52,6 +52,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
           { query: "status=in_progress", label: "Current", dot: "bg-brand", isDefault: true },
           { query: "status=done", label: "Done", dot: "bg-success" },
           { query: "status=planned", label: "Planned", dot: "bg-text-muted" },
+          { query: "code", href: "/projects/code", label: "Code library", dot: "bg-brand" },
         ],
       },
       {
@@ -197,11 +198,13 @@ export function SidebarBody({
                       <ul aria-label={`${item.label} views`} className="mt-1 mb-2 ml-5 space-y-0.5 border-l border-border pl-2">
                         {item.subs.map((s) => {
                           const [key, value] = s.query.split("=");
-                          const on = params.get(key) === value || (!!s.isDefault && !params.get(key));
+                          const on = s.href
+                            ? path.startsWith(s.href)
+                            : path === item.href && (params.get(key) === value || (!!s.isDefault && !params.get(key)));
                           return (
                             <li key={s.query}>
                               <Link
-                                href={`${item.href}?${s.query}`}
+                                href={s.href ?? `${item.href}?${s.query}`}
                                 aria-current={on ? "true" : undefined}
                                 onClick={onNavigate}
                                 className={cn(
