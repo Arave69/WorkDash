@@ -4,6 +4,7 @@ import { HudPanel } from "@/components/ui/hud-panel";
 import { getDb } from "@/server/db/client";
 import { linkOptions } from "@/server/options";
 import { getProject, isProjectVisible, yearsLabel } from "@/server/projects/service";
+import { sharedChats } from "@/server/projects/share";
 import { listSnippets } from "@/server/projects/snippets";
 import { ProjectSnippets } from "@/components/projects/ProjectSnippets";
 import { STATUS_LABEL } from "@/server/projects/schemas";
@@ -45,7 +46,11 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         <TagEditor key={tags.map((t) => t.name).join("|")} target={{ kind: "project", id: p.id }} tags={tags} />
         <LinkList projectId={p.id} links={links} />
         <div className="flex flex-wrap items-center gap-1">
-          <HideSwitch target={{ kind: "project", id: p.id, hidden: p.hiddenFromClaude }} />
+          <HideSwitch
+            target={{ kind: "project", id: p.id, hidden: p.hiddenFromClaude }}
+            chats={sharedChats(db, { projectId: p.id })}
+            indexNote
+          />
           <ProjectForm project={p} goals={options.goals} />
           <StartFromDialog projectId={p.id} defaultName={p.name} />
           <ExportDialog projectId={p.id} projectName={p.name} />

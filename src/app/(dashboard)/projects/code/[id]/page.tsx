@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeftIcon, FolderIcon } from "lucide-react";
 import { HudPanel } from "@/components/ui/hud-panel";
 import { getDb } from "@/server/db/client";
+import { sharedChats } from "@/server/projects/share";
 import { getSnippet } from "@/server/projects/snippets";
 import { CopyCodeButton } from "@/components/projects/CopyCodeButton";
 import { AskClaudeButton } from "@/components/projects/AskClaudeButton";
@@ -31,6 +32,7 @@ export default async function SnippetPage({ params }: PageProps<"/projects/code/
           <AskClaudeButton target={{ kind: "snippet", id: s.id }} visible={visible} />
           <HideSwitch
             target={{ kind: "snippet", id: s.id, hidden: s.hiddenFromClaude }}
+            chats={sharedChats(getDb(), { snippetId: s.id })}
             reason={!visible && !s.hiddenFromClaude ? "Hidden from Claude because it is linked to a hidden project." : undefined}
           />
           <DeleteSnippetButton snippetId={s.id} title={s.title} />
