@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { setTagsAction } from "@/server/projects/actions";
+import { setSnippetTagsAction, setTagsAction } from "@/server/projects/actions";
 import type { Tag } from "@/server/db/schema";
 
-export function TagEditor({ projectId, tags }: { projectId: string; tags: Tag[] }) {
+export function TagEditor({ target, tags }: { target: { kind: "project" | "snippet"; id: string }; tags: Tag[] }) {
   const [text, setText] = useState(tags.map((t) => t.name).join(", "));
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -16,7 +16,7 @@ export function TagEditor({ projectId, tags }: { projectId: string; tags: Tag[] 
     const names = text.split(",").map((s) => s.trim()).filter(Boolean);
     start(async () => {
       try {
-        await setTagsAction(projectId, names);
+        await (target.kind === "project" ? setTagsAction(target.id, names) : setSnippetTagsAction(target.id, names));
         setError(null);
       } catch {
         setError("Could not save tags (max 30, 40 characters each).");

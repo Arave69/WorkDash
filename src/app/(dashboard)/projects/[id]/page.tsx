@@ -39,10 +39,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         </div>
         {(years || p.context) && <p className="text-xs text-text-muted">{[years, p.context].filter(Boolean).join(" · ")}</p>}
         {p.summary && <p className="text-sm text-text-muted">{p.summary}</p>}
-        <TagEditor key={tags.map((t) => t.name).join("|")} projectId={p.id} tags={tags} />
+        <TagEditor key={tags.map((t) => t.name).join("|")} target={{ kind: "project", id: p.id }} tags={tags} />
         <LinkList projectId={p.id} links={links} />
         <div className="flex flex-wrap items-center gap-1">
-          <HideSwitch project={p} />
+          <HideSwitch target={{ kind: "project", id: p.id, hidden: p.hiddenFromClaude }} />
           <ProjectForm project={p} goals={options.goals} />
           <StartFromDialog projectId={p.id} defaultName={p.name} />
           <ExportDialog projectId={p.id} projectName={p.name} />

@@ -5,13 +5,17 @@ import { z } from "zod";
 import { getDb } from "@/server/db/client";
 import { requireSession } from "@/server/auth/require";
 import { idInput } from "@/server/tasks/schemas";
-import { entryInput, linkInput, projectInput, projectPatchInput, tagNamesInput } from "./schemas";
+import { entryInput, linkInput, projectInput, projectPatchInput, snippetInput, snippetPatchInput, tagNamesInput } from "./schemas";
 import { projectMarkdown } from "./export";
 import * as svc from "./service";
+import * as snip from "./snippets";
 
 function refresh() {
   revalidatePath("/projects");
   revalidatePath("/projects/[id]", "page");
+  revalidatePath("/projects/code");
+  revalidatePath("/projects/code/[id]", "page");
+  revalidatePath("/projects/tags/[key]", "page");
   revalidatePath("/tasks");
   revalidatePath("/resume");
   revalidatePath("/");
@@ -84,6 +88,45 @@ export async function startFromAction(sourceId: string, name: string) {
   const p = svc.startFrom(getDb(), idInput.parse(sourceId), projectInput.shape.name.parse(name));
   refresh();
   return { id: p.id };
+}
+
+export async function createSnippetAction(input: z.input<typeof snippetInput>, projectId?: string) {
+  await requireSession();
+  const s = snip.createSnippet(getDb(), snippetInput.parse(input), projectId === undefined ? undefined : idInput.parse(projectId));
+  refresh();
+  return { id: s.id };
+}
+
+export async function updateSnippetAction(id: string, patch: z.input<typeof snippetPatchInput>) {
+  await requireSession();
+  const parsedId = idInput.parse(id);
+  const parsed = snippetPatchInput.parse(patch);
+  if (Object.keys(parsed).length > 0) snip.updateSnippet(getDb(), parsedId, parsed); // empty patch: drizzle throws "No values to set"
+  refresh();
+}
+
+export async function deleteSnippetAction(id: string) {
+  await requireSession();
+  snip.deleteSnippet(getDb(), idInput.parse(id));
+  refresh();
+}
+
+export async function setSnippetTagsAction(id: string, names: string[]) {
+  await requireSession();
+  snip.setSnippetTags(getDb(), idInput.parse(id), tagNamesInput.parse(names));
+  refresh();
+}
+
+export async function linkSnippetAction(projectId: string, snippetId: string) {
+  await requireSession();
+  svc.linkSnippet(getDb(), idInput.parse(projectId), idInput.parse(snippetId));
+  refresh();
+}
+
+export async function unlinkSnippetAction(projectId: string, snippetId: string) {
+  await requireSession();
+  snip.unlinkSnippet(getDb(), idInput.parse(projectId), idInput.parse(snippetId));
+  refresh();
 }
 
 /** Read-only: the "Draft resume bullets" prompt, or null when the project is hidden from Claude or gone. */
