@@ -16,7 +16,8 @@ import { StartFromDialog } from "@/components/projects/StartFromDialog";
 import { ExportDialog } from "@/components/projects/ExportDialog";
 import { DeleteProjectButton } from "@/components/projects/DeleteProjectButton";
 import { EntryList } from "@/components/projects/EntryList";
-import { DraftBulletsButton } from "@/components/projects/DraftBulletsButton";
+import { AskClaudeButton } from "@/components/projects/AskClaudeButton";
+import { ProjectHelpers } from "@/components/projects/ProjectHelpers";
 import { TaskList } from "@/components/tasks/TaskList";
 import { QuickAdd } from "@/components/tasks/QuickAdd";
 
@@ -49,8 +50,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           <StartFromDialog projectId={p.id} defaultName={p.name} />
           <ExportDialog projectId={p.id} projectName={p.name} />
           <DeleteProjectButton projectId={p.id} name={p.name} />
-          {/* No prompt text in props: the server builds it on click and re-checks visibility. */}
-          {isProjectVisible(p) && <DraftBulletsButton projectId={p.id} />}
+          {/* Ids and the visible flag only: the server builds the content and re-checks visibility. */}
+          <AskClaudeButton target={{ kind: "project", id: p.id }} visible={isProjectVisible(p)} />
+          <ProjectHelpers projectId={p.id} visible={isProjectVisible(p)} />
         </div>
       </div>
       <HudPanel title="Problems → Fixes" icon={AlertTriangleIcon} index={1}>

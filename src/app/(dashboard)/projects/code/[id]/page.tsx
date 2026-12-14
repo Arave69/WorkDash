@@ -5,6 +5,7 @@ import { HudPanel } from "@/components/ui/hud-panel";
 import { getDb } from "@/server/db/client";
 import { getSnippet } from "@/server/projects/snippets";
 import { CopyCodeButton } from "@/components/projects/CopyCodeButton";
+import { AskClaudeButton } from "@/components/projects/AskClaudeButton";
 import { HideSwitch } from "@/components/projects/HideSwitch";
 import { TagEditor } from "@/components/projects/TagEditor";
 import { DeleteSnippetButton } from "@/components/projects/DeleteSnippetButton";
@@ -27,6 +28,7 @@ export default async function SnippetPage({ params }: PageProps<"/projects/code/
         <TagEditor key={tags.map((t) => t.name).join("|")} target={{ kind: "snippet", id: s.id }} tags={tags} />
         <div className="flex flex-wrap items-center gap-1">
           <CopyCodeButton code={s.code} />
+          <AskClaudeButton target={{ kind: "snippet", id: s.id }} visible={visible} />
           <HideSwitch
             target={{ kind: "snippet", id: s.id, hidden: s.hiddenFromClaude }}
             reason={!visible && !s.hiddenFromClaude ? "Hidden from Claude because it is linked to a hidden project." : undefined}
