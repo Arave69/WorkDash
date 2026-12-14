@@ -154,20 +154,28 @@ export function tagKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** Finds or creates tags by key; first spelling in `names` wins. Shared by projects and snippets. */
+export function upsertTags(tx: Tx | Db, names: string[]): Tag[] {
+  const byKey = new Map<string, string>(); // key -> first display spelling in input
+  for (const raw of names) {
+    const name = raw.trim().replace(/\s+/g, " ");
+    if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+  }
+  const result: Tag[] = [];
+  for (const [key, name] of byKey) {
+    const existing = tx.select().from(tags).where(eq(tags.key, key)).get();
+    result.push(existing ?? tx.insert(tags).values({ name, key }).returning().get());
+  }
+  return result;
+}
+
 /** Replaces the project's tag set. Tags are shared, matched by key; the first spelling stored wins. */
 export function setProjectTags(db: Db, projectId: string, names: string[]): Tag[] {
   get(db, projectId);
   return db.transaction((tx) => {
-    const byKey = new Map<string, string>(); // key -> first display spelling in input
-    for (const raw of names) {
-      const name = raw.trim().replace(/\s+/g, " ");
-      if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
-    }
-    const result: Tag[] = [];
-    for (const [key, name] of byKey) {
-      const existing = tx.select().from(tags).where(eq(tags.key, key)).get();
-      result.push(existing ?? tx.insert(tags).values({ name, key }).returning().get());
-    }
+    const result = upsertTags(tx, names);
     tx.delete(projectTags).where(eq(projectTags.projectId, projectId)).run();
     if (result.length) tx.insert(projectTags).values(result.map((t) => ({ projectId, tagId: t.id }))).run();
     return result;

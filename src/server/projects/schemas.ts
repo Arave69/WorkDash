@@ -43,3 +43,20 @@ export const linkInput = z.object({
 });
 
 export const tagNamesInput = z.array(z.string().max(40)).max(30);
+
+const blankToNull = (s: string) => s || null;
+
+export const snippetInput = z.object({
+  title: z.string().trim().min(1).max(200),
+  language: z.string().trim().toLowerCase().max(30).transform(blankToNull).nullable().optional(),
+  // Not trimmed: indentation and the trailing newline are part of the code.
+  code: z
+    .string()
+    .min(1)
+    .max(200000)
+    .refine((s) => s.trim().length > 0, "Code is empty"),
+  adaptNotes: z.string().trim().max(5000).transform(blankToNull).nullable().optional(),
+  hiddenFromClaude: z.boolean().optional(),
+});
+
+export const snippetPatchInput = snippetInput.partial();
