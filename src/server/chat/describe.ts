@@ -104,6 +104,16 @@ export function describeSuggestion(s: Suggestion, lookup: Lookup): { title: stri
         ],
       };
     }
+    case "project_entry.create": {
+      const p = s.payload;
+      if (!lookup.projects.has(p.projectId)) return { title: "Add an entry to a removed project", lines: [projectLine(lookup, p.projectId)] };
+      if (isHidden(lookup, p.projectId)) return { title: "Add an entry to a hidden project", lines: [projectLine(lookup, p.projectId)] };
+      const a = p.kind === "outcome" ? "an" : "a";
+      return {
+        title: `Add ${a} ${p.kind} to "${lookup.projects.get(p.projectId)}"`,
+        lines: [p.text, p.kind === "problem" && p.solution ? `Fix: ${p.solution}` : "", projectLine(lookup, p.projectId)].filter(Boolean),
+      };
+    }
     case "radar_item.save": {
       const p = s.payload;
       return {

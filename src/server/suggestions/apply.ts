@@ -8,7 +8,7 @@ import { createPlanItem, updatePlanItem } from "@/server/growth/service";
 import { createBullet, createExperience } from "@/server/resume/service";
 import { normalizeUrl } from "@/server/radar/url";
 import { radarTaskInput } from "@/server/radar/task";
-import { isProjectVisible } from "@/server/projects/service";
+import { addEntry, isProjectVisible } from "@/server/projects/service";
 
 type Tx = Db; // transaction handle shares the Db query API
 
@@ -76,6 +76,12 @@ function apply(db: Tx, s: Suggestion, nowMs: number): void {
       const { bullets = [], ...input } = s.payload;
       const e = createExperience(db, input);
       for (const text of bullets) createBullet(db, { text, experienceId: e.id });
+      return;
+    }
+    case "project_entry.create": {
+      const { projectId, kind, text, solution } = s.payload;
+      needVisibleProject(db, projectId);
+      addEntry(db, projectId, { kind, text, solution: kind === "problem" ? solution : null });
       return;
     }
     case "radar_item.save": {

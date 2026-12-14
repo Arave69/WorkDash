@@ -3,6 +3,7 @@ import { dateInput, idInput } from "@/server/tasks/schemas";
 import { httpUrl, PLAN_KINDS } from "@/server/growth/schemas";
 import { experienceInput } from "@/server/resume/schemas";
 import { HORIZONS } from "@/server/db/schema";
+import { entryInput } from "@/server/projects/schemas";
 
 export type ClaudeMode = "advice" | "research";
 
@@ -66,6 +67,11 @@ export const suggestionSchema = z.discriminatedUnion("type", [
     type: z.literal("experience.create"),
     // Same rules as the Resume page's own form, so imported roles edit, sort and print normally.
     payload: experienceInput.extend({ bullets: z.array(bulletText).max(15).optional() }),
+  }),
+  z.object({
+    type: z.literal("project_entry.create"),
+    // Same limits as the project page's own entry form.
+    payload: entryInput.extend({ projectId: idInput }),
   }),
   z.object({
     type: z.literal("radar_item.save"),
