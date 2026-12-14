@@ -14,10 +14,10 @@ export function CodeEditor({
   onChange,
   onRun,
 }: {
-  lang: "sql" | "python";
+  lang: "sql" | "python" | null;
   initial: string;
   onChange: (code: string) => void;
-  onRun: () => void;
+  onRun?: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const cbs = useRef({ onChange, onRun });
@@ -34,8 +34,8 @@ export function CodeEditor({
         // The workspace strip's backdrop-filter traps in-editor tooltips under later panels; mount them on body.
         tooltips({ parent: document.body }),
         // Beats basicSetup's Mod-Enter (insert blank line).
-        Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (cbs.current.onRun(), true) }])),
-        lang === "sql" ? sql() : python(),
+        ...(cbs.current.onRun ? [Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (cbs.current.onRun?.(), true) }]))] : []),
+        ...(lang === "sql" ? [sql()] : lang === "python" ? [python()] : []),
         oneDark,
         EditorView.updateListener.of((u) => {
           if (u.docChanged) cbs.current.onChange(u.state.doc.toString());
@@ -45,5 +45,5 @@ export function CodeEditor({
     return () => view.destroy();
   }, [lang, initial]);
 
-  return <div ref={host} aria-label={`${lang} editor`} className="overflow-hidden rounded-md border border-border text-sm [&_.cm-editor]:min-h-48" />;
+  return <div ref={host} aria-label={`${lang ?? "code"} editor`} className="overflow-hidden rounded-md border border-border text-sm [&_.cm-editor]:min-h-48" />;
 }
