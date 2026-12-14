@@ -23,7 +23,7 @@ export function ProjectCard({ s }: { s: ProjectSummary }) {
         </header>
         {years && <p className="text-xs text-text-muted">{years}</p>}
         {p.summary && <p className="text-sm text-text-muted">{p.summary}</p>}
-        {match && <p className="text-xs text-text-muted">Problem: {match}</p>}
+        {match && <p className="text-xs text-text-muted">{match}</p>}
       </Link>
       {tags.length > 0 && (
         <ul className="flex flex-wrap gap-1">

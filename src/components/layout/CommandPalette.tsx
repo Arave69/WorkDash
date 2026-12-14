@@ -51,7 +51,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const cmds: Cmd[] = [
     ...NAV.flatMap((i) => [
       { id: i.href, label: i.label, icon: i.icon, run: () => go(i.href) },
-      ...(i.subs ?? []).map((s) => ({ id: `${i.href}?${s.query}`, label: `${i.label} · ${s.label}`, icon: i.icon, run: () => go(`${i.href}?${s.query}`) })),
+      ...(i.subs ?? []).map((s) => ({ id: s.href ?? `${i.href}?${s.query}`, label: `${i.label} · ${s.label}`, icon: i.icon, run: () => go(s.href ?? `${i.href}?${s.query}`) })),
     ]),
     { id: "add", label: "Add a task", icon: PlusIcon, hint: "/", run: () => focusQuickAdd(go) },
     { id: "chat", label: "Open chat", icon: MessageSquareIcon, hint: "Ctrl J", run: () => chat.setOpen(true) },

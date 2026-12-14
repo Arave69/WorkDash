@@ -271,7 +271,7 @@ export function listProjects(db: Db, filter: { status?: ProjectStatus; q?: strin
         has(project.name) || has(project.summary) || has(project.context) || d.tags.some((t) => has(t.name)) || d.entries.some((e) => has(e.text) || has(e.solution));
       const snip = d.snippets.find((s) => has(s.title));
       if (!found && !snip) continue;
-      match = hit?.text ?? (snip ? `Code: ${snip.title}` : null);
+      match = hit ? `Problem: ${hit.text}` : snip ? `Code: ${snip.title}` : null;
     }
     out.push({ project, tags: d.tags, years: yearsLabel(project), match });
   }

@@ -17,7 +17,13 @@ export function NewSnippetDialog({ projectId }: { projectId?: string }) {
   const router = useRouter();
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        setError(null);
+        setOpen(o);
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm">
           <PlusIcon aria-hidden="true" />
@@ -32,6 +38,7 @@ export function NewSnippetDialog({ projectId }: { projectId?: string }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            setError(null);
             const form = new FormData(e.currentTarget);
             start(async () => {
               try {

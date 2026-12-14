@@ -66,8 +66,10 @@ export function SnippetEditor({ snippet }: { snippet: Snippet }) {
           <Input
             value={language}
             onChange={(e) => {
-              setBase(code);
-              setLanguage(e.target.value);
+              const next = e.target.value;
+              // Rebuild the editor only when the highlighter changes, so typing a language keeps undo and selection.
+              if (editorLang(next.trim().toLowerCase() || null) !== editorLang(language.trim().toLowerCase() || null)) setBase(code);
+              setLanguage(next);
             }}
             maxLength={30}
             placeholder="sql, python, bash..."

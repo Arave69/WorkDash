@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/server/db/client";
+import { eq } from "drizzle-orm";
 import { snippets } from "@/server/db/schema";
+import { updateSnippet } from "./snippets";
 import {
   addEntry,
   addLink,
   createProject,
   getProject,
+  isSnippetVisible,
   linkSnippet,
   listProjects,
   setProjectTags,
@@ -28,7 +31,7 @@ describe("finding projects", () => {
     const r = listProjects(db, { q: "poll" });
     expect(r).toHaveLength(1);
     expect(r[0].project.id).toBe(p.id);
-    expect(r[0].match).toBe("Modbus timeout");
+    expect(r[0].match).toBe("Problem: Modbus timeout");
     expect(listProjects(db, { q: "gateway" })[0].match).toBeNull();
   });
 
@@ -50,7 +53,7 @@ describe("finding projects", () => {
     addEntry(db, b.id, { kind: "problem", text: "ÉCHEC réseau", solution: "x" });
     expect(listProjects(db, { q: "café" }).map((r) => r.project.id).sort()).toEqual([a.id, b.id].sort());
     expect(listProjects(db, { q: "CAFÉ" })).toHaveLength(2);
-    expect(listProjects(db, { q: "échec" })[0].match).toBe("ÉCHEC réseau");
+    expect(listProjects(db, { q: "échec" })[0].match).toBe("Problem: ÉCHEC réseau");
   });
 
   it("status and tag filters combine", () => {
@@ -99,7 +102,7 @@ describe("finding projects", () => {
     addEntry(db, p.id, { kind: "problem", text: "Excel locks the file", solution: "close it" });
     const s = db.insert(snippets).values({ title: "Excel export", code: "x" }).returning().get();
     linkSnippet(db, p.id, s.id);
-    expect(listProjects(db, { q: "excel" })[0].match).toBe("Excel locks the file");
+    expect(listProjects(db, { q: "excel" })[0].match).toBe("Problem: Excel locks the file");
   });
 
   it("start from copies context, tags, hidden flag and snippet links but no entries or links", () => {
@@ -110,7 +113,10 @@ describe("finding projects", () => {
     addLink(db, src.id, { label: "x", url: "https://example.com" });
     const s = db.insert(snippets).values({ title: "s", code: "x" }).returning().get();
     linkSnippet(db, src.id, s.id);
+    updateSnippet(db, s.id, { hiddenFromClaude: false }); // owner cleared it; start-from must re-hide
     const n = startFrom(db, src.id, "New");
+    expect(db.select().from(snippets).where(eq(snippets.id, s.id)).get()!.hiddenFromClaude).toBe(true);
+    expect(isSnippetVisible(db, s.id)).toBe(false);
     expect(n.id).not.toBe(src.id);
     expect(n).toMatchObject({ name: "New", status: "planned", context: "ctx", summary: null, hiddenFromClaude: true });
     const d = getProject(db, n.id)!;
