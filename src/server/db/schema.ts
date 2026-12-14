@@ -240,6 +240,23 @@ export const projectLinks = sqliteTable("project_links", {
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
+export const projectScreenshots = sqliteTable(
+  "project_screenshots",
+  {
+    id: id(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    // <ulid>.<ext>, generated on the server; never a client file name.
+    fileName: text("file_name").notNull(),
+    mime: text("mime", { enum: ["image/png", "image/jpeg", "image/webp"] }).notNull(),
+    size: integer("size").notNull(),
+    caption: text("caption"),
+    ...timestamps,
+  },
+  (t) => [index("project_screenshots_project_idx").on(t.projectId)],
+);
+
 export const snippets = sqliteTable("snippets", {
   id: id(),
   title: text("title").notNull(),
@@ -326,5 +343,6 @@ export type ProjectStatus = Project["status"];
 export type ProjectEntry = typeof projectEntries.$inferSelect;
 export type EntryKind = ProjectEntry["kind"];
 export type ProjectLink = typeof projectLinks.$inferSelect;
+export type ProjectScreenshot = typeof projectScreenshots.$inferSelect;
 export type Snippet = typeof snippets.$inferSelect;
 export type Tag = typeof tags.$inferSelect;

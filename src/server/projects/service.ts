@@ -20,6 +20,7 @@ import {
   type Task,
 } from "@/server/db/schema";
 import type { entryInput, linkInput, projectInput, projectPatchInput } from "./schemas";
+import { removeProjectUploads } from "./screenshots";
 
 export type ProjectDetail = {
   project: Project;
@@ -61,8 +62,9 @@ export function updateProject(db: Db, id: string, patch: z.input<typeof projectP
 }
 
 export function deleteProject(db: Db, id: string): void {
-  get(db, id);
-  db.delete(projects).where(eq(projects.id, id)).run();
+  const p = get(db, id);
+  db.delete(projects).where(eq(projects.id, p.id)).run(); // rows go by FK cascade
+  removeProjectUploads(p.id);
 }
 
 export function getProject(db: Db, id: string): ProjectDetail | null {
