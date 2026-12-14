@@ -60,3 +60,8 @@ export const snippetInput = z.object({
 });
 
 export const snippetPatchInput = snippetInput.partial();
+
+export const SHARE_KINDS = ["project.ask", "project.outcomes", "project.similar", "project.bullets", "snippet.ask"] as const;
+
+/** What the client may send: a target only. The text is built on the server at send time. */
+export const shareInput = z.object({ kind: z.enum(SHARE_KINDS), id: idInput });

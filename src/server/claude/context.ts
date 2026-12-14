@@ -11,7 +11,7 @@ import { fmtMin } from "@/lib/format";
 const MAX_CHARS = 8000; // ~2,000 tokens (spec §6.4)
 const PROJECTS_MAX_CHARS = 1500; // own share of the cap, so projects cannot push out tasks and goals
 const TRUNCATED = "…(truncated)";
-const oneLine = (s: string) => s.replace(/[\p{Cc}\u2028\u2029]+/gu, " ");
+export const oneLine = (s: string) => s.replace(/[\p{Cc}\u2028\u2029]+/gu, " ");
 
 /** Compact, id-tagged summary of the owner's current work. Advice mode only. */
 export function buildContext(db: Db, today: string): string {
