@@ -84,7 +84,25 @@ describe("finding projects", () => {
     expect(toolPage(db, "unknown")).toBeNull();
   });
 
-  it("start from copies context, tags and hidden flag but no entries, links or snippets", () => {
+  it("search matches a linked snippet title", () => {
+    const p = createProject(db, { name: "Reports" });
+    createProject(db, { name: "Other" });
+    const s = db.insert(snippets).values({ title: "Daily Excel report", code: "x" }).returning().get();
+    linkSnippet(db, p.id, s.id);
+    const r = listProjects(db, { q: "excel" });
+    expect(r.map((x) => x.project.id)).toEqual([p.id]);
+    expect(r[0].match).toBe("Code: Daily Excel report");
+  });
+
+  it("a problem match wins over a snippet match for the shown line", () => {
+    const p = createProject(db, { name: "Reports" });
+    addEntry(db, p.id, { kind: "problem", text: "Excel locks the file", solution: "close it" });
+    const s = db.insert(snippets).values({ title: "Excel export", code: "x" }).returning().get();
+    linkSnippet(db, p.id, s.id);
+    expect(listProjects(db, { q: "excel" })[0].match).toBe("Excel locks the file");
+  });
+
+  it("start from copies context, tags, hidden flag and snippet links but no entries or links", () => {
     const src = createProject(db, { name: "Src", context: "ctx", summary: "sum", status: "done" });
     updateProject(db, src.id, { hiddenFromClaude: true });
     setProjectTags(db, src.id, ["Python", "MQTT"]);
@@ -99,6 +117,6 @@ describe("finding projects", () => {
     expect(d.tags.map((t) => t.name).sort()).toEqual(["MQTT", "Python"]);
     expect(d.entries).toEqual([]);
     expect(d.links).toEqual([]);
-    expect(d.snippets).toEqual([]);
+    expect(d.snippets.map((x) => x.id)).toEqual([s.id]);
   });
 });

@@ -269,8 +269,9 @@ export function listProjects(db: Db, filter: { status?: ProjectStatus; q?: strin
       const hit = d.entries.find((e) => e.kind === "problem" && (has(e.text) || has(e.solution)));
       const found =
         has(project.name) || has(project.summary) || has(project.context) || d.tags.some((t) => has(t.name)) || d.entries.some((e) => has(e.text) || has(e.solution));
-      if (!found) continue;
-      match = hit?.text ?? null;
+      const snip = d.snippets.find((s) => has(s.title));
+      if (!found && !snip) continue;
+      match = hit?.text ?? (snip ? `Code: ${snip.title}` : null);
     }
     out.push({ project, tags: d.tags, years: yearsLabel(project), match });
   }
@@ -299,13 +300,14 @@ export function toolPage(db: Db, key: string) {
   return { tag, projects: found, snippets: snips, years };
 }
 
-/** New planned project that reuses the source's context, tags and hidden flag. Snippet links come in phase 2. */
+/** New planned project that reuses the source's context, tags and hidden flag, and links the same snippets (sticky hiding applies). */
 export function startFrom(db: Db, sourceId: string, name: string): Project {
   const src = getProject(db, sourceId);
   if (!src) throw new Error(`Project ${sourceId} not found`);
   return db.transaction(() => {
     const p = createProject(db, { name, context: src.project.context, hiddenFromClaude: src.project.hiddenFromClaude });
     setProjectTags(db, p.id, src.tags.map((t) => t.name));
+    for (const s of src.snippets) linkSnippet(db, p.id, s.id);
     return p;
   });
 }
