@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
-import { AlertTriangleIcon, BookOpenIcon, CheckSquareIcon, TrophyIcon } from "lucide-react";
+import { AlertTriangleIcon, BookOpenIcon, CheckSquareIcon, CodeIcon, TrophyIcon } from "lucide-react";
 import { HudPanel } from "@/components/ui/hud-panel";
 import { getDb } from "@/server/db/client";
 import { linkOptions } from "@/server/options";
 import { getProject, isProjectVisible, yearsLabel } from "@/server/projects/service";
+import { listSnippets } from "@/server/projects/snippets";
+import { ProjectSnippets } from "@/components/projects/ProjectSnippets";
 import { STATUS_LABEL } from "@/server/projects/schemas";
 import { listExperiences } from "@/server/resume/service";
 import { ProjectForm } from "@/components/projects/ProjectForm";
@@ -25,7 +27,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const db = getDb();
   const d = getProject(db, id);
   if (!d) notFound();
-  const { project: p, entries, links, tags, tasks } = d;
+  const { project: p, entries, links, tags, tasks, snippets } = d;
   const options = linkOptions(db);
   const experiences = listExperiences(db).map((e) => ({ id: e.id, label: `${e.role}, ${e.company}` }));
   const years = yearsLabel(p);
@@ -39,10 +41,10 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         </div>
         {(years || p.context) && <p className="text-xs text-text-muted">{[years, p.context].filter(Boolean).join(" · ")}</p>}
         {p.summary && <p className="text-sm text-text-muted">{p.summary}</p>}
-        <TagEditor key={tags.map((t) => t.name).join("|")} projectId={p.id} tags={tags} />
+        <TagEditor key={tags.map((t) => t.name).join("|")} target={{ kind: "project", id: p.id }} tags={tags} />
         <LinkList projectId={p.id} links={links} />
         <div className="flex flex-wrap items-center gap-1">
-          <HideSwitch project={p} />
+          <HideSwitch target={{ kind: "project", id: p.id, hidden: p.hiddenFromClaude }} />
           <ProjectForm project={p} goals={options.goals} />
           <StartFromDialog projectId={p.id} defaultName={p.name} />
           <ExportDialog projectId={p.id} projectName={p.name} />
@@ -60,7 +62,15 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       <HudPanel title="Outcomes" icon={TrophyIcon} index={3}>
         <EntryList projectId={p.id} kind="outcome" entries={entries} experiences={experiences} />
       </HudPanel>
-      <HudPanel title="Tasks" icon={CheckSquareIcon} tag={tasks.length} index={4}>
+      <HudPanel title="Code used" icon={CodeIcon} tag={snippets.length} index={4}>
+        <ProjectSnippets
+          projectId={p.id}
+          hidden={p.hiddenFromClaude}
+          linked={snippets}
+          options={listSnippets(db, {}).map((s) => ({ id: s.snippet.id, title: s.snippet.title }))}
+        />
+      </HudPanel>
+      <HudPanel title="Tasks" icon={CheckSquareIcon} tag={tasks.length} index={5}>
         <div className="space-y-3">
           <QuickAdd scheduleToday={false} projectId={p.id} placeholder="Add a task to this project…" />
           <TaskList tasks={tasks} goals={options.goals} planItems={options.planItems} projects={options.projects} empty="No tasks for this project yet." />

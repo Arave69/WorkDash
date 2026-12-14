@@ -154,20 +154,28 @@ export function tagKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** Finds or creates tags by key; first spelling in `names` wins. Shared by projects and snippets. */
+export function upsertTags(tx: Tx | Db, names: string[]): Tag[] {
+  const byKey = new Map<string, string>(); // key -> first display spelling in input
+  for (const raw of names) {
+    const name = raw.trim().replace(/\s+/g, " ");
+    if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+  }
+  const result: Tag[] = [];
+  for (const [key, name] of byKey) {
+    const existing = tx.select().from(tags).where(eq(tags.key, key)).get();
+    result.push(existing ?? tx.insert(tags).values({ name, key }).returning().get());
+  }
+  return result;
+}
+
 /** Replaces the project's tag set. Tags are shared, matched by key; the first spelling stored wins. */
 export function setProjectTags(db: Db, projectId: string, names: string[]): Tag[] {
   get(db, projectId);
   return db.transaction((tx) => {
-    const byKey = new Map<string, string>(); // key -> first display spelling in input
-    for (const raw of names) {
-      const name = raw.trim().replace(/\s+/g, " ");
-      if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
-    }
-    const result: Tag[] = [];
-    for (const [key, name] of byKey) {
-      const existing = tx.select().from(tags).where(eq(tags.key, key)).get();
-      result.push(existing ?? tx.insert(tags).values({ name, key }).returning().get());
-    }
+    const result = upsertTags(tx, names);
     tx.delete(projectTags).where(eq(projectTags.projectId, projectId)).run();
     if (result.length) tx.insert(projectTags).values(result.map((t) => ({ projectId, tagId: t.id }))).run();
     return result;
@@ -261,8 +269,9 @@ export function listProjects(db: Db, filter: { status?: ProjectStatus; q?: strin
       const hit = d.entries.find((e) => e.kind === "problem" && (has(e.text) || has(e.solution)));
       const found =
         has(project.name) || has(project.summary) || has(project.context) || d.tags.some((t) => has(t.name)) || d.entries.some((e) => has(e.text) || has(e.solution));
-      if (!found) continue;
-      match = hit?.text ?? null;
+      const snip = d.snippets.find((s) => has(s.title));
+      if (!found && !snip) continue;
+      match = hit ? `Problem: ${hit.text}` : snip ? `Code: ${snip.title}` : null;
     }
     out.push({ project, tags: d.tags, years: yearsLabel(project), match });
   }
@@ -291,13 +300,14 @@ export function toolPage(db: Db, key: string) {
   return { tag, projects: found, snippets: snips, years };
 }
 
-/** New planned project that reuses the source's context, tags and hidden flag. Snippet links come in phase 2. */
+/** New planned project that reuses the source's context, tags and hidden flag, and links the same snippets (sticky hiding applies). */
 export function startFrom(db: Db, sourceId: string, name: string): Project {
   const src = getProject(db, sourceId);
   if (!src) throw new Error(`Project ${sourceId} not found`);
   return db.transaction(() => {
     const p = createProject(db, { name, context: src.project.context, hiddenFromClaude: src.project.hiddenFromClaude });
     setProjectTags(db, p.id, src.tags.map((t) => t.name));
+    for (const s of src.snippets) linkSnippet(db, p.id, s.id);
     return p;
   });
 }
