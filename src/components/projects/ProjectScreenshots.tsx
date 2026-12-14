@@ -26,6 +26,7 @@ function Shot({ id, caption }: { id: string; caption: string | null }) {
         size="sm"
         variant="ghost"
         disabled={pending}
+        aria-label={caption ? `Delete screenshot ${caption}` : "Delete screenshot"}
         onClick={() => {
           if (!confirm("Delete this screenshot?")) return;
           start(async () => {

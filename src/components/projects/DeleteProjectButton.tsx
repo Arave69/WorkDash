@@ -22,7 +22,7 @@ export function DeleteProjectButton({ projectId, name }: { projectId: string; na
         <DialogHeader>
           <DialogTitle>Delete project?</DialogTitle>
           <DialogDescription>
-            &ldquo;{name}&rdquo; and its entries, links and tags will be removed. This cannot be undone.
+            &ldquo;{name}&rdquo; and its entries, links, tags and screenshots will be removed. This cannot be undone.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

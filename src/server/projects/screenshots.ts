@@ -41,7 +41,7 @@ export function addScreenshot(db: Db, projectId: string, bytes: Uint8Array, capt
   try {
     return db.insert(projectScreenshots).values(row).returning().get();
   } catch (e) {
-    fs.rmSync(file, { force: true });
+    fs.rmSync(file, { force: true, maxRetries: 3 }); // Windows: brief AV/indexer locks throw EBUSY; retry before failing after the row is gone
     throw e;
   }
 }
@@ -63,9 +63,9 @@ export function deleteScreenshot(db: Db, id: string): void {
   const s = getScreenshot(db, id);
   if (!s) throw new Error(`Screenshot ${id} not found`);
   db.delete(projectScreenshots).where(eq(projectScreenshots.id, id)).run();
-  fs.rmSync(screenshotPath(s), { force: true });
+  fs.rmSync(screenshotPath(s), { force: true, maxRetries: 3 });
 }
 
 export function removeProjectUploads(projectId: string): void {
-  fs.rmSync(projectFolder(projectId), { recursive: true, force: true });
+  fs.rmSync(projectFolder(projectId), { recursive: true, force: true, maxRetries: 3 });
 }
