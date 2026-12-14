@@ -9,7 +9,7 @@ import { deleteThreadAction, getThreadAction, listThreadsAction } from "@/server
 import type { MessageView, ThreadSummary } from "@/server/chat/views";
 import { cn } from "@/lib/utils";
 import { CHAT_EFFORTS, CHAT_MODELS, type LimitWindow, type PlanLimits } from "@/lib/claudeOptions";
-import { useChat } from "./ChatProvider";
+import { useChat, type ShareTarget } from "./ChatProvider";
 import { MessageList } from "./MessageList";
 import { useStored } from "./useStored";
 
@@ -44,7 +44,7 @@ function LimitBar({ label, w }: { label: string; w?: LimitWindow }) {
 }
 
 export function ChatPanel() {
-  const { open, setOpen, setAskHandler } = useChat();
+  const { open, setOpen, setAskHandler, setOpenThreadHandler } = useChat();
   const router = useRouter();
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -60,6 +60,7 @@ export function ChatPanel() {
   const width = Number(widthRaw) || DEFAULT_WIDTH;
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const loadThreads = useCallback(() => listThreadsAction().then(setThreads), []);
   const loadThread = useCallback((id: string | null) => (id ? getThreadAction(id).then(setMessages) : setMessages([])), []);
@@ -94,7 +95,7 @@ export function ChatPanel() {
   }, [messages, streaming]);
 
   const send = useCallback(
-    async (text: string, mode: ClaudeMode, toThread: string | null) => {
+    async (text: string, mode: ClaudeMode, toThread: string | null, share?: ShareTarget) => {
       setError(null);
       setStreaming({ mode, text: "", user: text });
       const ctrl = new AbortController();
@@ -104,11 +105,15 @@ export function ChatPanel() {
         const res = await fetch("/api/claude/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ threadId: toThread ?? undefined, mode, text, model: pick(CHAT_MODELS, model), effort: pick(CHAT_EFFORTS, effort) }),
+          body: JSON.stringify({ threadId: toThread ?? undefined, mode, text, share, model: pick(CHAT_MODELS, model), effort: pick(CHAT_EFFORTS, effort) }),
           signal: ctrl.signal,
         });
         if (!res.ok || !res.body) {
-          setError(res.status === 401 ? "Session ended. Sign in again." : `Chat failed (${res.status})`);
+          const msg = res.status === 409 ? (await res.json().catch(() => null))?.error : null;
+          // keep the question: put it back so the owner can see and resend it
+          // helpers (outcomes, similar, bullets) send a label, not a question: only show the error
+          if ((!share || share.kind === "project.ask" || share.kind === "snippet.ask") && inputRef.current && !inputRef.current.value) inputRef.current.value = text;
+          setError(res.status === 401 ? "Session ended. Sign in again." : (msg ?? `Chat failed (${res.status})`));
           return;
         }
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -146,7 +151,7 @@ export function ChatPanel() {
   // Requests from elsewhere in the app ("Draft resume bullet", resume import) start a new thread.
   const busy = streaming !== null;
   useEffect(() => {
-    setAskHandler((text, mode) => {
+    setAskHandler((text, mode, share) => {
       if (busy) {
         // one reply at a time (the server does not lock threads)
         setError("Wait for the current reply to finish, then try again.");
@@ -154,10 +159,23 @@ export function ChatPanel() {
       }
       setThreadId(null);
       setMessages([]);
-      send(text, mode, null);
+      send(text, mode, null, share);
     });
     return () => setAskHandler(null);
   }, [busy, send, setAskHandler]);
+
+  useEffect(() => {
+    setOpenThreadHandler((id) => {
+      if (busy) {
+        setError("Wait for the current reply to finish, then try again.");
+        return;
+      }
+      setError(null);
+      setThreadId(id);
+      loadThread(id);
+    });
+    return () => setOpenThreadHandler(null);
+  }, [busy, loadThread, setOpenThreadHandler]);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -272,6 +290,7 @@ export function ChatPanel() {
 
       <form onSubmit={submit} className={cn("w-full space-y-2 border-t border-border p-3", full && "mx-auto max-w-4xl")}>
         <Textarea
+          ref={inputRef}
           name="text"
           rows={3}
           maxLength={8000}

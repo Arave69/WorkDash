@@ -19,7 +19,6 @@ import {
   isSnippetVisible,
   linkSnippet,
   moveEntry,
-  projectBulletsPrompt,
   setProjectTags,
   updateProject,
 } from "./service";
@@ -111,17 +110,6 @@ describe("projects service", () => {
     expect(db.select().from(projectEntries).all()).toHaveLength(0);
     expect(db.select().from(projectLinks).all()).toHaveLength(0);
     expect(db.select().from(projectTags).all()).toHaveLength(0);
-  });
-
-  it("bullets prompt is built only for a visible project", () => {
-    const p = createProject(db, { name: "Lakehouse" });
-    addEntry(db, p.id, { kind: "outcome", text: "Cut load time 40%" });
-    const prompt = projectBulletsPrompt(db, p.id);
-    expect(prompt).toContain("Lakehouse");
-    expect(prompt).toContain("Cut load time 40%");
-    updateProject(db, p.id, { hiddenFromClaude: true });
-    expect(projectBulletsPrompt(db, p.id)).toBeNull();
-    expect(projectBulletsPrompt(db, "no-such-id")).toBeNull();
   });
 });
 

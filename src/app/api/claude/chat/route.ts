@@ -1,31 +1,37 @@
-import { z } from "zod";
 import { hasSession } from "@/server/auth/require";
 import { getDb } from "@/server/db/client";
 import { chatThreads } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
-import { createThread, sendMessage } from "@/server/chat/service";
+import { chatBodySchema, createThread, prepareChatText, sendMessage } from "@/server/chat/service";
 import { todayKL } from "@/lib/dates";
-import { CHAT_EFFORTS, CHAT_MODELS } from "@/lib/claudeOptions";
-
-const bodySchema = z.object({
-  mode: z.enum(["advice", "research"]),
-  text: z.string().trim().min(1).max(40_000), // room for an imported resume (30k chars + prompt)
-  threadId: z.string().optional(),
-  model: z.enum(CHAT_MODELS).optional(),
-  effort: z.enum(CHAT_EFFORTS).optional(),
-});
+import { recordShares } from "@/server/projects/share";
 
 export async function POST(req: Request): Promise<Response> {
   if (!(await hasSession())) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = chatBodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Invalid request" }, { status: 400 });
-  const { mode, text, threadId, model, effort } = parsed.data;
+  const { text: question, threadId, model, effort, share } = parsed.data;
+  const mode = share ? "advice" : parsed.data.mode;
 
   const db = getDb();
   if (threadId && !db.select({ id: chatThreads.id }).from(chatThreads).where(eq(chatThreads.id, threadId)).get()) {
     return Response.json({ error: "Thread not found" }, { status: 404 });
   }
-  const id = threadId ?? createThread(db, text).id;
+  const prepared = prepareChatText(db, { text: question, share });
+  if ("error" in prepared) return Response.json({ error: prepared.error }, { status: prepared.status });
+  const { text } = prepared;
+  // No await from build to record; one transaction so a deleted target leaves no orphan thread.
+  let id: string;
+  try {
+    id = db.transaction(() => {
+      const tid = threadId ?? createThread(db, question).id;
+      if (prepared.share) recordShares(db, tid, prepared.share);
+      return tid;
+    });
+  } catch (e) {
+    if (!prepared.share) throw e;
+    return Response.json({ error: "This is hidden from Claude." }, { status: 409 });
+  }
 
   const enc = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -45,6 +51,7 @@ export async function POST(req: Request): Promise<Response> {
           threadId: id,
           mode,
           text,
+          title: question,
           model,
           effort,
           today: todayKL(),

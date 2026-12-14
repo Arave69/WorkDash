@@ -88,3 +88,33 @@ describe("describeSuggestion projects", () => {
     expect(text(d)).not.toContain("Fix Indkom calc");
   });
 });
+
+describe("describeSuggestion project_entry.create", () => {
+  const text = (d: { title: string; lines: string[] }) => [d.title, ...d.lines].join("\n");
+  const card = (projectId: string, kind: "outcome" | "problem" | "learning" = "outcome") =>
+    ({ type: "project_entry.create", payload: { projectId, kind, text: "Secret NDA detail", solution: "Secret fix" } }) as const;
+
+  it("visible project shows the kind, name, text and project line", () => {
+    expect(describeSuggestion(card("pVis"), lookup)).toEqual({
+      title: 'Add an outcome to "Lakehouse"',
+      lines: ["Secret NDA detail", "Project: Lakehouse"],
+    });
+    const p = describeSuggestion(card("pVis", "problem"), lookup);
+    expect(p.title).toBe('Add a problem to "Lakehouse"');
+    expect(p.lines).toContain("Fix: Secret fix");
+    expect(describeSuggestion(card("pVis", "learning"), lookup).title).toBe('Add a learning to "Lakehouse"');
+  });
+
+  it("hidden project shows no text", () => {
+    const d = describeSuggestion(card("pHidden", "problem"), lookup);
+    expect(d.title).toBe("Add an entry to a hidden project");
+    expect(d.lines).toEqual(["Project: hidden from Claude"]);
+    expect(text(d)).not.toContain("Secret");
+  });
+
+  it("removed project", () => {
+    const d = describeSuggestion(card("gone"), lookup);
+    expect(d.title).toBe("Add an entry to a removed project");
+    expect(text(d)).not.toContain("Secret");
+  });
+});

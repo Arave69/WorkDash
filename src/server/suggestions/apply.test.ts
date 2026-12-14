@@ -5,7 +5,7 @@ import { chatMessages, chatThreads, experiences, goals, labs, planItems, radarIt
 import { createGoal, deleteGoal } from "@/server/goals/service";
 import { createTask, listTasks } from "@/server/tasks/service";
 import { listBullets } from "@/server/resume/service";
-import { createProject } from "@/server/projects/service";
+import { createProject, getProject, updateProject } from "@/server/projects/service";
 import { acceptSuggestion, dismissSuggestion } from "./apply";
 
 let db: Db;
@@ -194,5 +194,40 @@ describe("suggestion applier", () => {
     const r = acceptSuggestion(db, s.id, 1);
     expect((r as { error: string }).error).toMatch(/hidden from Claude/);
     expect(db.select().from(tasks).where(eq(tasks.id, t.id)).get()).toEqual(t);
+  });
+
+  describe("project_entry.create", () => {
+    const card = (projectId: string, extra: object = {}) => add({ type: "project_entry.create", payload: { projectId, kind: "outcome", text: "Cut load time 40%", ...extra } });
+    const entries = (id: string) => getProject(db, id)!.entries;
+
+    it("adds the entry to a visible project", () => {
+      const p = createProject(db, { name: "Lakehouse" });
+      expect(acceptSuggestion(db, card(p.id).id, 1)).toEqual({ status: "accepted" });
+      expect(entries(p.id)).toMatchObject([{ kind: "outcome", text: "Cut load time 40%", solution: null }]);
+    });
+
+    it("keeps solution for a problem only", () => {
+      const p = createProject(db, { name: "Lakehouse" });
+      acceptSuggestion(db, card(p.id, { kind: "problem", solution: "Add index" }).id, 1);
+      acceptSuggestion(db, card(p.id, { kind: "learning", solution: "ignored" }).id, 1);
+      expect(entries(p.id).map((e) => [e.kind, e.solution]).sort()).toEqual([["learning", null], ["problem", "Add index"]]);
+    });
+
+    it("refuses a hidden project, including one hidden after the card was made", () => {
+      const hidden = createProject(db, { name: "Indkom NDA", hiddenFromClaude: true });
+      const r = acceptSuggestion(db, card(hidden.id).id, 1);
+      expect((r as { error: string }).error).toMatch(/hidden from Claude/);
+      const p = createProject(db, { name: "Later hidden" });
+      const s = card(p.id);
+      updateProject(db, p.id, { hiddenFromClaude: true });
+      expect((acceptSuggestion(db, s.id, 1) as { error: string }).error).toMatch(/hidden from Claude/);
+      expect(entries(hidden.id)).toHaveLength(0);
+      expect(entries(p.id)).toHaveLength(0);
+    });
+
+    it("refuses a missing project", () => {
+      const r = acceptSuggestion(db, card("no-such-project").id, 1);
+      expect((r as { error: string }).error).toMatch(/project not found/i);
+    });
   });
 });

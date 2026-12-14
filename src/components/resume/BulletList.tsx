@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import {
   closestCenter,
@@ -23,7 +24,15 @@ import { cn } from "@/lib/utils";
 
 export type ExperienceOption = { id: string; label: string };
 
-function BulletRow({ bullet, experiences }: { bullet: ResumeBullet; experiences: ExperienceOption[] }) {
+function BulletRow({
+  bullet,
+  experiences,
+  projectName,
+}: {
+  bullet: ResumeBullet;
+  experiences: ExperienceOption[];
+  projectName?: string;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: bullet.id });
   const [editing, setEditing] = useState(false);
   const [pending, start] = useTransition();
@@ -61,6 +70,11 @@ function BulletRow({ bullet, experiences }: { bullet: ResumeBullet; experiences:
         <p className="flex-1 cursor-text" onClick={() => setEditing(true)}>
           {bullet.text}
           {bullet.status === "draft" && <span className="ml-2 text-xs text-warning">draft</span>}
+          {projectName && bullet.projectId && (
+            <Link href={`/projects/${bullet.projectId}`} onClick={(e) => e.stopPropagation()} className="ml-2 text-xs text-text-muted hover:text-text">
+              from {projectName}
+            </Link>
+          )}
         </p>
       )}
       <div className="flex shrink-0 items-center gap-1 text-xs">
@@ -99,10 +113,12 @@ export function BulletList({
   experienceId,
   bullets,
   experiences,
+  projectNames,
 }: {
   experienceId: string | null;
   bullets: ResumeBullet[];
   experiences: ExperienceOption[];
+  projectNames: Record<string, string>;
 }) {
   const [order, setOrder] = useState(bullets);
   const [prev, setPrev] = useState(bullets);
@@ -132,7 +148,7 @@ export function BulletList({
         <SortableContext items={order.map((b) => b.id)} strategy={verticalListSortingStrategy}>
           <ul className="space-y-1">
             {order.map((b) => (
-              <BulletRow key={b.id} bullet={b} experiences={experiences} />
+              <BulletRow key={b.id} bullet={b} experiences={experiences} projectName={b.projectId ? projectNames[b.projectId] : undefined} />
             ))}
           </ul>
         </SortableContext>

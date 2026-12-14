@@ -32,10 +32,12 @@ export function ExperienceSection({
   experience,
   bullets,
   options,
+  projectNames,
 }: {
   experience: Experience;
   bullets: ResumeBullet[];
   options: ExperienceOption[];
+  projectNames: Record<string, string>;
 }) {
   const [pending, start] = useTransition();
   return (
@@ -62,7 +64,7 @@ export function ExperienceSection({
           Delete
         </Button>
       </header>
-      <BulletList experienceId={experience.id} bullets={bullets} experiences={options} />
+      <BulletList experienceId={experience.id} bullets={bullets} experiences={options} projectNames={projectNames} />
     </article>
   );
 }

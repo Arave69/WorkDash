@@ -3,8 +3,8 @@ import { createDb } from "@/server/db/client";
 import { createEmailTasks, createTask } from "@/server/tasks/service";
 import { createGoal, updateGoal } from "@/server/goals/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
-import { createProject, updateProject } from "@/server/projects/service";
-import { labs } from "@/server/db/schema";
+import { addEntry, createProject, setProjectTags, updateProject } from "@/server/projects/service";
+import { labs, projects } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
 import { buildContext } from "./context";
 import { systemPrompt } from "./prompts";
@@ -56,61 +56,128 @@ describe("buildContext", () => {
 });
 
 describe("buildContext projects", () => {
-  const section = (ctx: string) => ctx.match(/CURRENT PROJECTS\n[\s\S]*?(?=\n\n|$)/)?.[0] ?? "";
+  const section = (ctx: string) => ctx.match(/PROJECTS\n[\s\S]*?(?=\n\n|$)/)?.[0] ?? "";
+  const touch = (db: ReturnType<typeof createDb>, id: string, updatedAt: number) => db.update(projects).set({ updatedAt }).where(eq(projects.id, id)).run();
 
-  it("lists current visible projects", () => {
+  it("lists every visible project of any status", () => {
     const { db } = seed();
     const a = createProject(db, { name: "Lakehouse", status: "in_progress", startDate: "2024-03-01" });
     const b = createProject(db, { name: "No dates", status: "in_progress" });
-    createProject(db, { name: "Someday idea", status: "planned" });
-    createProject(db, { name: "Shipped thing", status: "done", startDate: "2022-01-01", endDate: "2023-01-01" });
+    const c = createProject(db, { name: "Someday idea", status: "planned" });
+    const d = createProject(db, { name: "Shipped thing", status: "done", startDate: "2022-01-01", endDate: "2023-01-01" });
     const ctx = buildContext(db, today);
-    expect(ctx).toContain("CURRENT PROJECTS\n");
+    expect(ctx).toContain("PROJECTS\n");
+    expect(ctx).not.toContain("CURRENT PROJECTS");
     expect(ctx).toContain(`[${a.id}] Lakehouse (Current, 2024–now)`);
     expect(ctx).toContain(`[${b.id}] No dates (Current)`);
-    expect(ctx).not.toContain("Someday idea");
-    expect(ctx).not.toContain("Shipped thing");
+    expect(ctx).toContain(`[${c.id}] Someday idea (Planned)`);
+    expect(ctx).toContain(`[${d.id}] Shipped thing (Done, 2022–2023)`);
+  });
+
+  it("omits the section when there are no visible projects", () => {
+    const { db } = seed();
+    createProject(db, { name: "Secret", status: "done", hiddenFromClaude: true });
+    expect(buildContext(db, today)).not.toMatch(/^PROJECTS$/m);
+  });
+
+  it("line carries tags and the first 3 problems, each cut to 80 chars", () => {
+    const { db } = seed();
+    const p = createProject(db, { name: "Lakehouse", status: "in_progress" });
+    setProjectTags(db, p.id, ["dbt", "aws"]);
+    const long = "x".repeat(100);
+    for (const t of ["first problem", long, "third problem", "fourth problem"]) addEntry(db, p.id, { kind: "problem", text: t });
+    addEntry(db, p.id, { kind: "learning", text: "a learning" });
+    const line = section(buildContext(db, today)).split("\n")[1];
+    expect(line).toBe(`[${p.id}] Lakehouse (Current): aws, dbt; problems: first problem; ${"x".repeat(79)}…; third problem`);
+    expect(line).not.toContain("fourth problem");
+    expect(line).not.toContain("a learning");
+  });
+
+  it("drops the tag and problem parts when empty", () => {
+    const { db } = seed();
+    const p = createProject(db, { name: "Tagged", status: "in_progress" });
+    setProjectTags(db, p.id, ["dbt"]);
+    const q = createProject(db, { name: "Troubled", status: "in_progress" });
+    addEntry(db, q.id, { kind: "problem", text: "it broke" });
+    const ctx = buildContext(db, today);
+    expect(ctx).toContain(`[${p.id}] Tagged (Current): dbt\n`);
+    expect(ctx).toContain(`[${q.id}] Troubled (Current); problems: it broke`);
+  });
+
+  it("keeps newlines and separators in a problem on one line", () => {
+    const { db } = seed();
+    const p = createProject(db, { name: "Multi", status: "in_progress" });
+    addEntry(db, p.id, { kind: "problem", text: "line one\nline two\u2028line three" });
+    const lines = section(buildContext(db, today)).split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain("problems: line one line two line three");
+  });
+
+  it("lists newest updatedAt first", () => {
+    const { db } = seed();
+    const a = createProject(db, { name: "Older", status: "done" });
+    const b = createProject(db, { name: "Newer", status: "planned" });
+    touch(db, a.id, 1000);
+    touch(db, b.id, 2000);
+    const lines = section(buildContext(db, today)).split("\n");
+    expect(lines[1]).toContain("Newer");
+    expect(lines[2]).toContain("Older");
+  });
+
+  it("never leaks a hidden project, its tags, problems or tasks", () => {
+    const { db, task } = seed();
+    const p = createProject(db, { name: "Indkom NDA", status: "in_progress", hiddenFromClaude: true });
+    setProjectTags(db, p.id, ["clienttag"]);
+    addEntry(db, p.id, { kind: "problem", text: "secretproblem" });
+    createTask(db, { title: "Fix Indkom calc", scheduledFor: today, projectId: p.id });
+    const ctx = buildContext(db, today);
+    expect(ctx).toContain(task.title);
+    for (const s of ["Indkom NDA", "clienttag", "secretproblem", "Fix Indkom calc", p.id]) expect(ctx).not.toContain(s);
+  });
+
+  it("drops a project once it is hidden", () => {
+    const { db } = seed();
+    const p = createProject(db, { name: "Client X", status: "in_progress" });
+    addEntry(db, p.id, { kind: "problem", text: "client x problem" });
+    createTask(db, { title: "Client X report", scheduledFor: today, projectId: p.id });
+    expect(buildContext(db, today)).toContain("client x problem");
+    updateProject(db, p.id, { hiddenFromClaude: true });
+    const ctx = buildContext(db, today);
+    expect(ctx).not.toContain("Client X");
+    expect(ctx).not.toContain("client x problem");
+    expect(ctx).not.toContain(p.id);
+  });
+
+  it("flattens control characters in the name", () => {
+    const { db } = seed();
+    const b = createProject(db, { name: "No dates", status: "in_progress" });
     updateProject(db, b.id, { name: "Two" + String.fromCharCode(10) + "lines" });
     expect(buildContext(db, today)).toContain(`[${b.id}] Two lines (Current)`);
   });
 
-  it("omits the section when no project is current and visible", () => {
+  it("one oversized line does not drop the older projects", () => {
     const { db } = seed();
-    createProject(db, { name: "Someday idea", status: "planned" });
-    expect(buildContext(db, today)).not.toContain("CURRENT PROJECTS");
+    const old = createProject(db, { name: "Older small", status: "done" });
+    const big = createProject(db, { name: "Newest huge", status: "in_progress" });
+    setProjectTags(db, big.id, Array.from({ length: 30 }, (_, i) => `tag${String(i).padStart(2, "0")}${"z".repeat(60)}`));
+    touch(db, old.id, 1000);
+    touch(db, big.id, 2000);
+    const s = section(buildContext(db, today));
+    expect(s).toContain("Newest huge");
+    expect(s).toContain(`[${old.id}] Older small (Done)`);
+    expect(s).not.toContain("tag08");
+    expect(s.length).toBeLessThanOrEqual(1500);
   });
 
-  it("leaves out hidden projects and tasks linked to them", () => {
-    const { db, task } = seed();
-    const p = createProject(db, { name: "Indkom NDA", status: "in_progress", hiddenFromClaude: true });
-    createTask(db, { title: "Fix Indkom calc", scheduledFor: today, projectId: p.id });
-    const ctx = buildContext(db, today);
-    expect(ctx).toContain(task.title);
-    expect(ctx).not.toContain("Indkom NDA");
-    expect(ctx).not.toContain("Fix Indkom calc");
-    expect(ctx).not.toContain(p.id);
-  });
-
-  it("drops a task once its project is hidden", () => {
-    const { db } = seed();
-    const p = createProject(db, { name: "Client X", status: "in_progress" });
-    createTask(db, { title: "Client X report", scheduledFor: today, projectId: p.id });
-    expect(buildContext(db, today)).toContain("Client X report");
-    updateProject(db, p.id, { hiddenFromClaude: true });
-    const ctx = buildContext(db, today);
-    expect(ctx).not.toContain("Client X");
-    expect(ctx).not.toContain(p.id);
-  });
-
-  it("project section cannot crowd out tasks", () => {
+  it("project section cannot crowd out tasks and cuts at whole lines", () => {
     const { db, task } = seed();
     for (let i = 0; i < 40; i++) createProject(db, { name: `Project ${i} ${"with a very long name ".repeat(8)}`.trim(), status: "in_progress" });
     const ctx = buildContext(db, today);
     expect(ctx).toContain(`[${task.id}] Fix ETL job`);
     const s = section(ctx);
-    expect(s).toMatch(/^CURRENT PROJECTS\n\[/);
+    expect(s).toMatch(/^PROJECTS\n\[/);
     expect(s.length).toBeLessThanOrEqual(1500);
-    expect(s.split("\n").slice(1).every((l) => l.endsWith("(Current)"))).toBe(true); // whole lines only
+    expect(s.split("\n").slice(1).every((l) => l.endsWith("(Current)"))).toBe(true);
   });
 });
 

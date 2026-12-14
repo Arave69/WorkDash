@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractJsonBlock, extractSuggestions } from "./protocol";
+import { systemPrompt } from "./prompts";
 
 const block = (items: unknown) => "```suggestions\n" + (typeof items === "string" ? items : JSON.stringify(items)) + "\n```";
 
@@ -147,5 +148,27 @@ describe("radar_item.save", () => {
   it("resume_bullet.create takes a labId", () => {
     const r = extractSuggestions(block([{ type: "resume_bullet.create", payload: { text: "Tuned a query", labId: "l1" } }]), "advice");
     expect(r.items[0]).toMatchObject({ payload: { labId: "l1" } });
+  });
+});
+
+describe("project_entry.create", () => {
+  const entry = (payload: unknown) => block([{ type: "project_entry.create", payload }]);
+
+  it("parses a valid card in advice mode", () => {
+    const r = extractSuggestions(entry({ projectId: "p1", kind: "problem", text: " Slow join ", solution: "Add index" }), "advice");
+    expect(r.invalid).toBe(0);
+    expect(r.items[0]).toEqual({ type: "project_entry.create", payload: { projectId: "p1", kind: "problem", text: "Slow join", solution: "Add index" } });
+  });
+
+  it("rejects a missing projectId, an unknown kind and empty text", () => {
+    expect(extractSuggestions(entry({ kind: "outcome", text: "x" }), "advice").invalid).toBe(1);
+    expect(extractSuggestions(entry({ projectId: "p1", kind: "idea", text: "x" }), "advice").invalid).toBe(1);
+    expect(extractSuggestions(entry({ projectId: "p1", kind: "outcome", text: "  " }), "advice").invalid).toBe(1);
+  });
+
+  it("is discarded in research mode and not listed in the research prompt", () => {
+    expect(extractSuggestions(entry({ projectId: "p1", kind: "outcome", text: "x" }), "research")).toMatchObject({ items: [], invalid: 1 });
+    expect(systemPrompt("research", null)).not.toContain("project_entry.create");
+    expect(systemPrompt("advice", null)).toContain("project_entry.create");
   });
 });
