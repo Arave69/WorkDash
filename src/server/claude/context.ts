@@ -2,10 +2,10 @@ import type { Db } from "@/server/db/client";
 import { listTasksForDay } from "@/server/tasks/service";
 import { listGoals } from "@/server/goals/service";
 import { listPlanItems } from "@/server/growth/service";
-import { isProjectVisible, visibleProjectIds, yearsLabel } from "@/server/projects/service";
+import { visibleProjectIds, yearsLabel } from "@/server/projects/service";
 import { STATUS_LABEL } from "@/server/projects/schemas";
-import { labs, projects } from "@/server/db/schema";
-import { desc, eq, inArray } from "drizzle-orm";
+import { labs, projectEntries, projectTags, projects, tags } from "@/server/db/schema";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { fmtMin } from "@/lib/format";
 
 const MAX_CHARS = 8000; // ~2,000 tokens (spec §6.4)
@@ -30,11 +30,31 @@ export function buildContext(db: Db, today: string): string {
     .map((p) => `[${p.id}] ${p.kind}: ${p.title}${p.targetDate ? ` (target ${p.targetDate})` : ""}`);
 
   const projectLines: string[] = [];
-  let projectChars = "CURRENT PROJECTS".length;
-  for (const p of db.select().from(projects).where(eq(projects.status, "in_progress")).orderBy(desc(projects.updatedAt), desc(projects.id)).all()) {
-    if (!isProjectVisible(p)) continue;
+  let projectChars = "PROJECTS".length;
+  for (const p of db.select().from(projects).orderBy(desc(projects.updatedAt), desc(projects.id)).all()) {
+    if (!visible.has(p.id)) continue; // tags and problems are only read for visible projects
     const years = yearsLabel(p);
-    const line = `[${p.id}] ${oneLine(p.name)} (${STATUS_LABEL[p.status]}${years ? `, ${years}` : ""})`;
+    const tagNames = db
+      .select({ name: tags.name })
+      .from(projectTags)
+      .innerJoin(tags, eq(tags.id, projectTags.tagId))
+      .where(eq(projectTags.projectId, p.id))
+      .orderBy(asc(tags.name))
+      .all()
+      .map((t) => oneLine(t.name));
+    const problems = db
+      .select({ text: projectEntries.text })
+      .from(projectEntries)
+      .where(and(eq(projectEntries.projectId, p.id), eq(projectEntries.kind, "problem")))
+      .orderBy(asc(projectEntries.sortOrder), asc(projectEntries.id))
+      .limit(3)
+      .all()
+      .map((e) => oneLine(e.text))
+      .map((t) => (t.length > 80 ? `${t.slice(0, 79)}…` : t));
+    const line =
+      `[${p.id}] ${oneLine(p.name)} (${STATUS_LABEL[p.status]}${years ? `, ${years}` : ""})` +
+      (tagNames.length ? `: ${tagNames.join(", ")}` : "") +
+      (problems.length ? `; problems: ${problems.join("; ")}` : "");
     projectChars += 1 + line.length;
     if (projectChars > PROJECTS_MAX_CHARS) break; // whole lines only
     projectLines.push(line);
@@ -47,7 +67,7 @@ export function buildContext(db: Db, today: string): string {
     `Today is ${today} (Asia/Kuala_Lumpur).`,
     section("TODAY'S TASKS", tasks),
     section("ACTIVE GOALS", goals),
-    ...(projectLines.length ? [section("CURRENT PROJECTS", projectLines)] : []),
+    ...(projectLines.length ? [section("PROJECTS", projectLines)] : []),
     section("IN-PROGRESS PLAN ITEMS", items),
     section("ACTIVE LAB", lab ? [`[${lab.id}] ${oneLine(lab.title).slice(0, 120)} (${lab.scenarioType}, ${lab.runtime}, ${lab.status})`] : []),
   ].join("\n\n");
