@@ -46,6 +46,8 @@ export const tagNamesInput = z.array(z.string().max(40)).max(30);
 
 const blankToNull = (s: string) => s || null;
 
+export const screenshotCaption = z.string().trim().max(200).transform(blankToNull).nullable();
+
 export const snippetInput = z.object({
   title: z.string().trim().min(1).max(200),
   language: z.string().trim().toLowerCase().max(30).transform(blankToNull).nullable().optional(),
