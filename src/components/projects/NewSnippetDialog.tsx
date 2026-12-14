@@ -28,9 +28,11 @@ export function NewSnippetDialog({ projectId }: { projectId?: string }) {
         <DialogHeader>
           <DialogTitle>New snippet</DialogTitle>
         </DialogHeader>
-        {/* Uncontrolled fields: a failed save leaves them as typed. */}
+        {/* onSubmit, not action: a form action resets the fields, losing typed values on a failed save. */}
         <form
-          action={(form) =>
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
             start(async () => {
               try {
                 const { id } = await createSnippetAction(
@@ -50,8 +52,8 @@ export function NewSnippetDialog({ projectId }: { projectId?: string }) {
               } catch {
                 setError("Could not save. Enter a title and some code.");
               }
-            })
-          }
+            });
+          }}
           className="grid gap-3"
         >
           <Label className="grid gap-1 text-xs text-text-muted">
