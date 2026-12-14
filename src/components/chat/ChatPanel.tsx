@@ -60,6 +60,7 @@ export function ChatPanel() {
   const width = Number(widthRaw) || DEFAULT_WIDTH;
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const loadThreads = useCallback(() => listThreadsAction().then(setThreads), []);
   const loadThread = useCallback((id: string | null) => (id ? getThreadAction(id).then(setMessages) : setMessages([])), []);
@@ -109,6 +110,8 @@ export function ChatPanel() {
         });
         if (!res.ok || !res.body) {
           const msg = res.status === 409 ? (await res.json().catch(() => null))?.error : null;
+          // keep the question: put it back so the owner can see and resend it
+          if (inputRef.current && !inputRef.current.value) inputRef.current.value = text;
           setError(res.status === 401 ? "Session ended. Sign in again." : (msg ?? `Chat failed (${res.status})`));
           return;
         }
@@ -286,6 +289,7 @@ export function ChatPanel() {
 
       <form onSubmit={submit} className={cn("w-full space-y-2 border-t border-border p-3", full && "mx-auto max-w-4xl")}>
         <Textarea
+          ref={inputRef}
           name="text"
           rows={3}
           maxLength={8000}

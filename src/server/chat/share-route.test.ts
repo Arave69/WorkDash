@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/server/db/client";
-import { createProject } from "@/server/projects/service";
+import { eq } from "drizzle-orm";
+import { snippets } from "@/server/db/schema";
+import { createProject, linkSnippet } from "@/server/projects/service";
+import { createSnippet } from "@/server/projects/snippets";
 import { chatBodySchema, prepareChatText } from "./service";
 
 let db: Db;
@@ -27,6 +30,21 @@ describe("prepareChatText", () => {
       error: "This is hidden from Claude.",
       status: 409,
     });
+  });
+
+  const refused = { error: "This is hidden from Claude.", status: 409 };
+
+  it("refuses a snippet with its own hidden flag", () => {
+    const s = createSnippet(db, { title: "own", code: "x", hiddenFromClaude: true });
+    expect(prepareChatText(db, { text: "Q?", share: { kind: "snippet.ask", id: s.id } })).toEqual(refused);
+  });
+
+  it("refuses a visible-flag snippet linked to a hidden project", () => {
+    const p = createProject(db, { name: "Secret", hiddenFromClaude: true });
+    const s = createSnippet(db, { title: "linked", code: "y" });
+    linkSnippet(db, p.id, s.id);
+    db.update(snippets).set({ hiddenFromClaude: false }).where(eq(snippets.id, s.id)).run();
+    expect(prepareChatText(db, { text: "Q?", share: { kind: "snippet.ask", id: s.id } })).toEqual(refused);
   });
 
   it("refuses a missing target with 409", () => {
