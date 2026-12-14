@@ -199,6 +199,32 @@ describe("recordShares and sharedChats", () => {
     expect(sharedChats(db, { projectId: p.id })).toEqual([{ id: t2.id, title: "second" }]);
   });
 
+  it("project lookup also finds chats that got a snippet linked to it, once", () => {
+    const p = createProject(db, { name: "P" });
+    const s = createSnippet(db, { title: "S", code: "x" }, p.id);
+    const t1 = createThread(db, "snippet only");
+    const t2 = createThread(db, "both");
+    const t3 = createThread(db, "unrelated");
+    const other = createSnippet(db, { title: "Other", code: "y" });
+    db.update(chatThreads).set({ createdAt: 1 }).where(eq(chatThreads.id, t1.id)).run();
+    db.update(chatThreads).set({ createdAt: 2 }).where(eq(chatThreads.id, t2.id)).run();
+    recordShares(db, t1.id, buildShareMessage(db, { kind: "snippet.ask", id: s.id }, Q)!);
+    recordShares(db, t2.id, buildShareMessage(db, { kind: "snippet.ask", id: s.id }, Q)!);
+    recordShares(db, t2.id, buildShareMessage(db, { kind: "project.ask", id: p.id }, Q)!);
+    recordShares(db, t3.id, buildShareMessage(db, { kind: "snippet.ask", id: other.id }, Q)!);
+    expect(sharedChats(db, { projectId: p.id })).toEqual([
+      { id: t2.id, title: "both" },
+      { id: t1.id, title: "snippet only" },
+    ]);
+  });
+
+  it("fences code containing backticks with a longer fence", () => {
+    const code = "a\n```js\nb\n```\n";
+    const s = createSnippet(db, { title: "md", code });
+    const text = buildShareMessage(db, { kind: "snippet.ask", id: s.id }, Q)!.text;
+    expect(text).toContain(`\n\`\`\`\`\n${code}\n\`\`\`\``);
+  });
+
   it("writes nothing for an empty message", () => {
     const t = createThread(db, "t");
     recordShares(db, t.id, { text: "x", projectIds: [], snippetIds: [] });

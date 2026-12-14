@@ -111,7 +111,8 @@ export function ChatPanel() {
         if (!res.ok || !res.body) {
           const msg = res.status === 409 ? (await res.json().catch(() => null))?.error : null;
           // keep the question: put it back so the owner can see and resend it
-          if (inputRef.current && !inputRef.current.value) inputRef.current.value = text;
+          // helpers (outcomes, similar, bullets) send a label, not a question: only show the error
+          if ((!share || share.kind === "project.ask" || share.kind === "snippet.ask") && inputRef.current && !inputRef.current.value) inputRef.current.value = text;
           setError(res.status === 401 ? "Session ended. Sign in again." : (msg ?? `Chat failed (${res.status})`));
           return;
         }

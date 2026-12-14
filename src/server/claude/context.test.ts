@@ -155,6 +155,20 @@ describe("buildContext projects", () => {
     expect(buildContext(db, today)).toContain(`[${b.id}] Two lines (Current)`);
   });
 
+  it("one oversized line does not drop the older projects", () => {
+    const { db } = seed();
+    const old = createProject(db, { name: "Older small", status: "done" });
+    const big = createProject(db, { name: "Newest huge", status: "in_progress" });
+    setProjectTags(db, big.id, Array.from({ length: 30 }, (_, i) => `tag${String(i).padStart(2, "0")}${"z".repeat(60)}`));
+    touch(db, old.id, 1000);
+    touch(db, big.id, 2000);
+    const s = section(buildContext(db, today));
+    expect(s).toContain("Newest huge");
+    expect(s).toContain(`[${old.id}] Older small (Done)`);
+    expect(s).not.toContain("tag08");
+    expect(s.length).toBeLessThanOrEqual(1500);
+  });
+
   it("project section cannot crowd out tasks and cuts at whole lines", () => {
     const { db, task } = seed();
     for (let i = 0; i < 40; i++) createProject(db, { name: `Project ${i} ${"with a very long name ".repeat(8)}`.trim(), status: "in_progress" });

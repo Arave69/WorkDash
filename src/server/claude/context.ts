@@ -40,6 +40,7 @@ export function buildContext(db: Db, today: string): string {
       .innerJoin(tags, eq(tags.id, projectTags.tagId))
       .where(eq(projectTags.projectId, p.id))
       .orderBy(asc(tags.name))
+      .limit(8) // a long tag list must not make one line eat the section
       .all()
       .map((t) => oneLine(t.name));
     const problems = db
@@ -55,8 +56,8 @@ export function buildContext(db: Db, today: string): string {
       `[${p.id}] ${oneLine(p.name)} (${STATUS_LABEL[p.status]}${years ? `, ${years}` : ""})` +
       (tagNames.length ? `: ${tagNames.join(", ")}` : "") +
       (problems.length ? `; problems: ${problems.join("; ")}` : "");
+    if (projectChars + 1 + line.length > PROJECTS_MAX_CHARS) continue; // whole lines only; later, shorter ones may still fit
     projectChars += 1 + line.length;
-    if (projectChars > PROJECTS_MAX_CHARS) break; // whole lines only
     projectLines.push(line);
   }
 

@@ -1,4 +1,5 @@
 import { BriefcaseIcon, FileTextIcon, PencilLineIcon, SproutIcon } from "lucide-react";
+import { inArray } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { projects } from "@/server/db/schema";
 import { PageTitle } from "@/components/ui/page-title";
@@ -15,7 +16,11 @@ export default function ResumePage() {
   const db = getDb();
   const experiences = listExperiences(db);
   const options = experiences.map((e) => ({ id: e.id, label: `${e.role} — ${e.company}` }));
-  const projectNames = Object.fromEntries(db.select({ id: projects.id, name: projects.name }).from(projects).all().map((p) => [p.id, p.name]));
+  const bullets = [...experiences.flatMap((e) => listBullets(db, e.id)), ...listBullets(db, null)];
+  const usedIds = [...new Set(bullets.flatMap((b) => (b.projectId ? [b.projectId] : [])))];
+  const projectNames = Object.fromEntries(
+    (usedIds.length ? db.select({ id: projects.id, name: projects.name }).from(projects).where(inArray(projects.id, usedIds)).all() : []).map((p) => [p.id, p.name]),
+  );
   const done = listPlanItems(db).filter((p) => p.status === "done");
   const certs = done.filter((p) => p.kind === "certification");
   const skills = done.filter((p) => p.kind === "skill");

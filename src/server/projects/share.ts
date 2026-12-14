@@ -1,9 +1,9 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray, or } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "@/server/db/client";
 import { DRAFT_PROJECT_BULLETS_PROMPT } from "@/lib/prompts";
 import { oneLine } from "@/server/claude/context";
-import { chatThreads, claudeShares, projects, type ProjectEntry, type Snippet } from "@/server/db/schema";
+import { chatThreads, claudeShares, projects, projectSnippets, type ProjectEntry, type Snippet } from "@/server/db/schema";
 import { STATUS_LABEL, type shareInput } from "./schemas";
 import { getProject, isProjectVisible, isSnippetVisible, visibleProjectIds, yearsLabel, type ProjectDetail } from "./service";
 import { getSnippet } from "./snippets";
@@ -25,10 +25,12 @@ function heading({ project: p }: ProjectDetail): string {
 }
 
 function snippetBlock(s: Snippet, codeMax: number): string {
+  const code = cut(s.code, codeMax);
+  const fence = "`".repeat(Math.max(3, ...(code.match(/`+/g) ?? []).map((r) => r.length + 1)));
   return join([
     `Snippet [${s.id}]: ${oneLine(s.title)}${s.language ? ` (${oneLine(s.language)})` : ""}`,
     s.adaptNotes ? `How to adapt: ${s.adaptNotes}` : "",
-    `Code:\n\`\`\`\n${cut(s.code, codeMax)}\n\`\`\``,
+    `Code:\n${fence}\n${code}\n${fence}`,
   ]);
 }
 
@@ -132,7 +134,14 @@ export function sharedChats(db: Db, target: { projectId: string } | { snippetId:
     .select({ id: chatThreads.id, title: chatThreads.title })
     .from(claudeShares)
     .innerJoin(chatThreads, eq(chatThreads.id, claudeShares.threadId))
-    .where("projectId" in target ? eq(claudeShares.projectId, target.projectId) : eq(claudeShares.snippetId, target.snippetId))
+    .where(
+      "projectId" in target
+        ? or(
+            eq(claudeShares.projectId, target.projectId),
+            inArray(claudeShares.snippetId, db.select({ id: projectSnippets.snippetId }).from(projectSnippets).where(eq(projectSnippets.projectId, target.projectId))),
+          )
+        : eq(claudeShares.snippetId, target.snippetId),
+    )
     .groupBy(chatThreads.id)
     .orderBy(desc(chatThreads.createdAt), desc(chatThreads.id))
     .all();
