@@ -1,5 +1,6 @@
 import { BriefcaseIcon, FileTextIcon, PencilLineIcon, SproutIcon } from "lucide-react";
 import { getDb } from "@/server/db/client";
+import { projects } from "@/server/db/schema";
 import { PageTitle } from "@/components/ui/page-title";
 import { listPlanItems } from "@/server/growth/service";
 import { getProfile, listBullets, listEducation, listExperiences, resumeAsText } from "@/server/resume/service";
@@ -14,6 +15,7 @@ export default function ResumePage() {
   const db = getDb();
   const experiences = listExperiences(db);
   const options = experiences.map((e) => ({ id: e.id, label: `${e.role} — ${e.company}` }));
+  const projectNames = Object.fromEntries(db.select({ id: projects.id, name: projects.name }).from(projects).all().map((p) => [p.id, p.name]));
   const done = listPlanItems(db).filter((p) => p.status === "done");
   const certs = done.filter((p) => p.kind === "certification");
   const skills = done.filter((p) => p.kind === "skill");
@@ -39,7 +41,7 @@ export default function ResumePage() {
           <AddExperience />
         </div>
         {experiences.map((e) => (
-          <ExperienceSection key={e.id} experience={e} bullets={listBullets(db, e.id)} options={options} />
+          <ExperienceSection key={e.id} experience={e} bullets={listBullets(db, e.id)} options={options} projectNames={projectNames} />
         ))}
       </section>
 
@@ -49,7 +51,7 @@ export default function ResumePage() {
           Unassigned drafts
         </h2>
         <div className="rounded-lg border border-dashed border-border p-4">
-          <BulletList experienceId={null} bullets={listBullets(db, null)} experiences={options} />
+          <BulletList experienceId={null} bullets={listBullets(db, null)} experiences={options} projectNames={projectNames} />
         </div>
       </section>
 
