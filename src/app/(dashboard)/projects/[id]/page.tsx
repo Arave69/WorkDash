@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
-import { AlertTriangleIcon, BookOpenIcon, CheckSquareIcon, CodeIcon, TrophyIcon } from "lucide-react";
+import { AlertTriangleIcon, BookOpenIcon, CheckSquareIcon, CodeIcon, ImageIcon, TrophyIcon } from "lucide-react";
+import { listScreenshots } from "@/server/projects/screenshots";
+import { ProjectScreenshots } from "@/components/projects/ProjectScreenshots";
 import { HudPanel } from "@/components/ui/hud-panel";
 import { getDb } from "@/server/db/client";
 import { linkOptions } from "@/server/options";
@@ -33,6 +35,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const options = linkOptions(db);
   const experiences = listExperiences(db).map((e) => ({ id: e.id, label: `${e.role}, ${e.company}` }));
   const years = yearsLabel(p);
+  const shots = listScreenshots(db, id).map((s) => ({ id: s.id, caption: s.caption }));
 
   return (
     <div className="space-y-4">
@@ -82,6 +85,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           <QuickAdd scheduleToday={false} projectId={p.id} placeholder="Add a task to this project…" />
           <TaskList tasks={tasks} goals={options.goals} planItems={options.planItems} projects={options.projects} empty="No tasks for this project yet." />
         </div>
+      </HudPanel>
+      <HudPanel title="Screenshots" icon={ImageIcon} tag={shots.length} index={6}>
+        <ProjectScreenshots projectId={p.id} shots={shots} />
       </HudPanel>
     </div>
   );
