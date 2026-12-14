@@ -5,6 +5,32 @@ import { runClaude, type RunChoice, type StreamEvent } from "@/server/claude/run
 import { extractSuggestions, type ClaudeMode } from "@/server/claude/protocol";
 import { buildContext } from "@/server/claude/context";
 import { systemPrompt } from "@/server/claude/prompts";
+import { z } from "zod";
+import { CHAT_EFFORTS, CHAT_MODELS } from "@/lib/claudeOptions";
+import { shareInput } from "@/server/projects/schemas";
+import { buildShareMessage, type ShareMessage } from "@/server/projects/share";
+
+export const chatBodySchema = z
+  .object({
+    mode: z.enum(["advice", "research"]),
+    text: z.string().trim().min(1).max(40_000), // room for an imported resume (30k chars + prompt)
+    threadId: z.string().optional(),
+    model: z.enum(CHAT_MODELS).optional(),
+    effort: z.enum(CHAT_EFFORTS).optional(),
+    share: shareInput.optional(),
+  })
+  .refine((b) => !b.share || b.text.length <= 2_000, { message: "Question too long", path: ["text"] });
+
+/** With a share, the server builds the text from the question; a hidden or missing target is refused. */
+export function prepareChatText(
+  db: Db,
+  body: { text: string; share?: z.output<typeof shareInput> },
+): { text: string; share: ShareMessage | null } | { error: string; status: number } {
+  if (!body.share) return { text: body.text, share: null };
+  const m = buildShareMessage(db, body.share, body.text);
+  if (!m) return { error: "This is hidden from Claude.", status: 409 };
+  return { text: m.text, share: m };
+}
 
 export function createThread(db: Db, title: string): ChatThread {
   return db.insert(chatThreads).values({ title: title.slice(0, 60) }).returning().get();
@@ -30,6 +56,8 @@ export async function sendMessage(
     threadId: string;
     mode: ClaudeMode;
     text: string;
+    /** Thread title for a first message; defaults to the text (a share must not put project content in it). */
+    title?: string;
     today: string;
     signal?: AbortSignal;
     onEvent: (e: StreamEvent) => void;
@@ -42,7 +70,7 @@ export async function sendMessage(
 
   const isFirst = !db.select({ id: chatMessages.id }).from(chatMessages).where(eq(chatMessages.threadId, threadId)).get();
   db.insert(chatMessages).values({ threadId, role: "user", mode, content: text }).run();
-  if (isFirst) db.update(chatThreads).set({ title: text.slice(0, 60) }).where(eq(chatThreads.id, threadId)).run();
+  if (isFirst) db.update(chatThreads).set({ title: (opts.title ?? text).slice(0, 60) }).where(eq(chatThreads.id, threadId)).run();
 
   // Research never sees the private context or the advice session.
   const sessionCol = mode === "advice" ? "adviceSessionId" : "researchSessionId";
