@@ -9,6 +9,7 @@ import { entryInput, linkInput, projectInput, projectPatchInput, snippetInput, s
 import { projectMarkdown } from "./export";
 import * as svc from "./service";
 import * as snip from "./snippets";
+import { deleteScreenshot } from "./screenshots";
 
 function refresh() {
   revalidatePath("/projects");
@@ -126,6 +127,12 @@ export async function linkSnippetAction(projectId: string, snippetId: string) {
 export async function unlinkSnippetAction(projectId: string, snippetId: string) {
   await requireSession();
   snip.unlinkSnippet(getDb(), idInput.parse(projectId), idInput.parse(snippetId));
+  refresh();
+}
+
+export async function deleteScreenshotAction(id: string) {
+  await requireSession();
+  deleteScreenshot(getDb(), idInput.parse(id));
   refresh();
 }
 
