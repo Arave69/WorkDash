@@ -1,9 +1,11 @@
-import { and, asc, between, eq, gte, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, gte, isNotNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
-import { tasks, type Task } from "@/server/db/schema";
+import { tasks, workLog, type Task } from "@/server/db/schema";
 import { addDays, isPlanDate } from "@/lib/dates";
 import { countDays, endFor, extendSpan, moveSpan } from "@/lib/span";
+import { needsStopAnswer, type StopChoice } from "@/lib/timer";
 import type { z } from "zod";
+import { loggedByTask, stopAndLog } from "./log";
 import type { emailTasksInput } from "./schemas";
 
 export type TaskStatus = Task["status"];
@@ -33,13 +35,6 @@ function get(db: Db, id: string): Task {
 
 function save(db: Db, id: string, values: Partial<Task>): Task {
   return db.update(tasks).set(values).where(eq(tasks.id, id)).returning().get();
-}
-
-/** Minutes of a running timer, folded into actualMin, timer cleared. */
-function timerStop(t: Task, nowMs: number): Partial<Task> {
-  if (t.timerStartedAt == null) return {};
-  const elapsed = Math.max(0, Math.round((nowMs - t.timerStartedAt) / 60_000));
-  return { actualMin: t.actualMin + elapsed, timerStartedAt: null };
 }
 
 export function createTask(db: Db, input: NewTaskInput): Task {
@@ -88,7 +83,14 @@ function dayColumns(t: Task, patch: TaskPatch): Partial<Task> {
 }
 
 export function updateTask(db: Db, id: string, patch: TaskPatch): Task {
-  return save(db, id, { ...patch, ...dayColumns(get(db, id), patch) });
+  return db.transaction(() => {
+    const before = get(db, id);
+    const t = save(db, id, { ...patch, ...dayColumns(before, patch) });
+    if (t.title !== before.title || t.projectId !== before.projectId) {
+      db.update(workLog).set({ title: t.title, projectId: t.projectId }).where(eq(workLog.taskId, id)).run();
+    }
+    return t;
+  });
 }
 
 /** Makes the task `days` counted days long, from its start day or else today. */
@@ -103,27 +105,44 @@ export function extendTask(db: Db, id: string, days: number, today: string): Tas
   return updateTask(db, id, { scheduledFor, endDate: extendSpan(t, days, today) });
 }
 
-export function setTaskStatus(db: Db, id: string, status: TaskStatus, nowMs: number): Task {
-  const t = get(db, id);
-  if (status === "done") return save(db, id, { ...timerStop(t, nowMs), status, completedAt: nowMs });
-  return save(db, id, { status, completedAt: null });
+/** `stop` answers the question a long timer raises when the task is finished. */
+export function setTaskStatus(db: Db, id: string, status: TaskStatus, nowMs: number, stop?: StopChoice): Task {
+  return db.transaction(() => {
+    const t = get(db, id);
+    if (status !== "done") return save(db, id, { status, completedAt: null });
+    if (t.status === "done") return t;
+    stopAndLog(db, t, nowMs, stop);
+    return save(db, id, { status, completedAt: nowMs });
+  });
 }
 
-export function startTimer(db: Db, id: string, nowMs: number): Task {
-  const t = get(db, id);
-  if (t.timerStartedAt != null) return t;
-  return save(db, id, { timerStartedAt: nowMs, status: t.status === "todo" ? "in_progress" : t.status });
+/** Stops and logs any other running timer first; `stop` answers for that one. */
+export function startTimer(db: Db, id: string, nowMs: number, stop?: StopChoice): Task {
+  return db.transaction(() => {
+    const t = get(db, id);
+    if (t.status === "done") throw new Error("Task is finished");
+    if (t.timerStartedAt != null) return t;
+    const running = db.select().from(tasks).where(isNotNull(tasks.timerStartedAt)).all();
+    // Several can only be left from before the one-timer rule. One answer cannot be right for two of them.
+    const long = running.filter((r) => needsStopAnswer(r.timerStartedAt!, nowMs));
+    if (long.length > 1) throw new Error(`Several timers are running. Stop "${long[0].title}" on its own first.`);
+    for (const r of running) stopAndLog(db, r, nowMs, running.length === 1 || long.includes(r) ? stop : undefined);
+    return save(db, id, { timerStartedAt: nowMs, status: "in_progress" });
+  });
 }
 
-export function stopTimer(db: Db, id: string, nowMs: number): Task {
-  const t = get(db, id);
-  return t.timerStartedAt == null ? t : save(db, id, timerStop(t, nowMs));
+export function stopTimer(db: Db, id: string, nowMs: number, stop?: StopChoice): Task {
+  stopAndLog(db, get(db, id), nowMs, stop);
+  return get(db, id);
 }
 
-// nowMs kept in the signature so a later audit log can record when; deleting
-// discards any running timer along with the row.
-export function deleteTask(db: Db, id: string, _nowMs: number): void {
-  db.delete(tasks).where(eq(tasks.id, id)).run();
+/** Logs a running timer first. The log rows stay, without a task. */
+export function deleteTask(db: Db, id: string, nowMs: number, stop?: StopChoice): void {
+  db.transaction(() => {
+    const t = db.select().from(tasks).where(eq(tasks.id, id)).get();
+    if (t) stopAndLog(db, t, nowMs, stop);
+    db.delete(tasks).where(eq(tasks.id, id)).run();
+  });
 }
 
 const STATUS_ORDER = sql`case ${tasks.status} when 'in_progress' then 0 when 'todo' then 1 else 2 end`;
@@ -185,12 +204,13 @@ export function listTasks(db: Db, filter: { status?: TaskStatus; goalId?: string
 export function dailyStats(db: Db, date: string) {
   const day = listTasksForDay(db, date);
   const done = day.filter((t) => t.status === "done").length;
+  const logged = loggedByTask(db);
   return {
     done,
     total: day.length,
     completionPct: day.length ? Math.round((done / day.length) * 100) : 0,
     estimateMin: day.reduce((s, t) => s + (t.estimateMin ?? 0), 0),
-    actualMin: day.reduce((s, t) => s + t.actualMin, 0),
+    actualMin: day.reduce((s, t) => s + t.actualMin + (logged.get(t.id) ?? 0), 0),
   };
 }
 

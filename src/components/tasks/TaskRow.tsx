@@ -36,7 +36,10 @@ const rowCls = "flex items-center gap-3 rounded-md border border-border bg-surfa
 export function TaskRow({ task, goals, planItems, projects, showSchedule }: { task: Task; goals: Option[]; planItems: Option[]; projects: Option[]; showSchedule?: boolean }) {
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
-  const removal = useUndoable(() => deleteTaskAction(task.id));
+  const removal = useUndoable(async () => {
+    // Throwing brings the row back: the task was not deleted.
+    if (!(await deleteTaskAction(task.id)).ok) throw new Error("Not deleted");
+  });
   const done = task.status === "done";
   const running = task.timerStartedAt != null;
   const today = todayKL();
@@ -64,7 +67,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
         data-task-toggle=""
         checked={done}
         aria-label={done ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
-        onCheckedChange={(v) => start(() => setTaskStatusAction(task.id, v ? "done" : "todo"))}
+        onCheckedChange={(v) => start(async () => void (await setTaskStatusAction(task.id, v ? "done" : "todo")))}
       />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm break-words sm:truncate", done && "text-text-muted line-through")}>{task.title}</p>
@@ -99,7 +102,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
           </span>
         )}
         {!done && (
-          <Button size="sm" variant="ghost" onClick={() => start(() => (running ? stopTimerAction(task.id) : startTimerAction(task.id)))}>
+          <Button size="sm" variant="ghost" onClick={() => start(async () => void (await (running ? stopTimerAction(task.id) : startTimerAction(task.id))))}>
             {running ? <SquareIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
             {/* Phones show the icon only; the word stays for screen readers. */}
             <span className="max-sm:sr-only">{running ? "Stop" : "Start"}</span>

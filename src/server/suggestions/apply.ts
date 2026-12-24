@@ -3,6 +3,7 @@ import type { Db } from "@/server/db/client";
 import { experiences, goals, labs, planItems, projects, radarItems, suggestions, tasks, type SuggestionRow } from "@/server/db/schema";
 import { suggestionSchema, type Suggestion } from "@/server/claude/protocol";
 import { createTask, setTaskStatus, updateTask } from "@/server/tasks/service";
+import { TimerQuestion } from "@/server/tasks/log";
 import { createGoal } from "@/server/goals/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
 import { createBullet, createExperience } from "@/server/resume/service";
@@ -103,7 +104,7 @@ export function acceptSuggestion(
   db: Db,
   id: string,
   nowMs: number,
-): { status: "accepted" } | { status: "failed"; error: string } | { status: "unchanged"; current: SuggestionRow["status"] } | null {
+): { status: "accepted" } | { status: "failed" | "blocked"; error: string } | { status: "unchanged"; current: SuggestionRow["status"] } | null {
   const row = find(db, id);
   if (!row) return null;
   if (row.status !== "pending") return { status: "unchanged", current: row.status };
@@ -116,6 +117,8 @@ export function acceptSuggestion(
     });
     return { status: "accepted" };
   } catch (e) {
+    // Rolled back like a failure, but the card stays pending so it can be accepted later.
+    if (e instanceof TimerQuestion) return { status: "blocked", error: "Stop this task's timer first, then accept." };
     const error = e instanceof Error ? e.message : String(e);
     db.update(suggestions).set({ status: "failed", error, resolvedAt: nowMs }).where(eq(suggestions.id, id)).run();
     return { status: "failed", error };

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isPlanDate } from "@/lib/dates";
+import { isPlanDate, todayKL } from "@/lib/dates";
 
 export const idInput = z.string().min(1);
 export const dateInput = z.string().refine(isPlanDate, "Use a real date from 2000 to 2199 (YYYY-MM-DD)").nullable();
@@ -20,6 +20,15 @@ export const taskPatchInput = z
     projectId: idInput.nullable(),
   })
   .partial();
+
+const minutes = "Enter whole minutes from 1 to 1440";
+
+export const logInput = z.object({
+  day: dateInput.unwrap().refine((d) => d <= todayKL(), "Pick today or an earlier day"),
+  minutes: z.number(minutes).int(minutes).min(1, minutes).max(1440, minutes),
+});
+
+export const stopInput = z.union([z.object({ at: z.number().int() }), z.literal("discard")]).optional();
 
 export const emailTasksInput = z
   .array(

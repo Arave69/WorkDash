@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/server/db/client";
 import { tasks } from "@/server/db/schema";
 import { createProject } from "@/server/projects/service";
+import { listLog } from "./log";
 import { parseQuickAdd } from "./quickAdd";
 import { dateInput, emailTasksInput, taskPatchInput } from "./schemas";
 import {
@@ -50,11 +51,11 @@ describe("task service", () => {
     expect(updateTask(db, t.id, { projectId: null }).projectId).toBeNull();
   });
 
-  it("adds timer minutes when a running task is marked done", () => {
+  it("logs timer minutes when a running task is marked done", () => {
     const t = createTask(db, { title: "A", scheduledFor: "2026-12-02" });
     startTimer(db, t.id, 0);
     const done = setTaskStatus(db, t.id, "done", 25 * MIN);
-    expect(done.actualMin).toBe(25);
+    expect(listLog(db, t.id).map((l) => l.minutes)).toEqual([25]);
     expect(done.timerStartedAt).toBeNull();
     expect(done.completedAt).toBe(25 * MIN);
   });
@@ -81,14 +82,16 @@ describe("task service", () => {
     const t = createTask(db, { title: "A" });
     startTimer(db, t.id, 0);
     stopTimer(db, t.id, 10 * MIN);
-    expect(stopTimer(db, t.id, 20 * MIN).actualMin).toBe(10);
+    stopTimer(db, t.id, 20 * MIN);
+    expect(listLog(db, t.id).map((l) => l.minutes)).toEqual([10]);
   });
 
   it("does not restart a running timer", () => {
     const t = createTask(db, { title: "A" });
     startTimer(db, t.id, 0);
     startTimer(db, t.id, 5 * MIN);
-    expect(stopTimer(db, t.id, 10 * MIN).actualMin).toBe(10);
+    stopTimer(db, t.id, 10 * MIN);
+    expect(listLog(db, t.id).map((l) => l.minutes)).toEqual([10]);
   });
 
   it("computes daily stats", () => {

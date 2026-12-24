@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createDb, type Db } from "@/server/db/client";
-import { chatMessages, chatThreads, experiences, goals, labs, planItems, radarItems, resumeBullets, suggestions, tasks } from "@/server/db/schema";
+import { chatMessages, chatThreads, experiences, goals, labs, planItems, radarItems, resumeBullets, suggestions, tasks, workLog } from "@/server/db/schema";
 import { createGoal, deleteGoal } from "@/server/goals/service";
-import { createTask, listTasks, setDuration } from "@/server/tasks/service";
+import { createTask, listTasks, setDuration, startTimer, stopTimer } from "@/server/tasks/service";
 import { listBullets } from "@/server/resume/service";
 import { createProject, getProject, updateProject } from "@/server/projects/service";
 import { acceptSuggestion, dismissSuggestion } from "./apply";
@@ -67,6 +67,20 @@ describe("suggestion applier", () => {
     acceptSuggestion(db, s.id, 77);
     const u = db.select().from(tasks).where(eq(tasks.id, t.id)).get()!;
     expect(u).toMatchObject({ status: "done", completedAt: 77, priority: 1 });
+  });
+
+  it("task.update to done on a long timer is blocked and rolls back the whole card", () => {
+    const HOUR = 60 * 60_000;
+    const t = createTask(db, { title: "x" });
+    const before = startTimer(db, t.id, 0);
+    const s = add({ type: "task.update", payload: { id: t.id, estimateMin: 45, scheduledFor: "2026-12-11", status: "done" } });
+    expect(acceptSuggestion(db, s.id, 4 * HOUR)).toEqual({ status: "blocked", error: "Stop this task's timer first, then accept." });
+    expect(row(s.id)).toEqual(s);
+    expect(listTasks(db)).toEqual([before]);
+    expect(db.select().from(workLog).all()).toEqual([]);
+    stopTimer(db, t.id, 4 * HOUR, "discard");
+    expect(acceptSuggestion(db, s.id, 4 * HOUR)).toEqual({ status: "accepted" });
+    expect(listTasks(db)[0]).toMatchObject({ estimateMin: 45, scheduledFor: "2026-12-11", status: "done" });
   });
 
   it("task.update with a new day moves a multi-day task and keeps its length", () => {

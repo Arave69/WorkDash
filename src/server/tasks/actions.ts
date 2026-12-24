@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getDb } from "@/server/db/client";
+import { getDb, type Db } from "@/server/db/client";
 import { requireSession } from "@/server/auth/require";
 import { todayKL } from "@/lib/dates";
+import type { StopChoice } from "@/lib/timer";
+import * as log from "./log";
 import { parseQuickAdd } from "./quickAdd";
 import * as svc from "./service";
-import { emailTasksInput, idInput as id, taskPatchInput } from "./schemas";
+import { emailTasksInput, idInput as id, logInput, stopInput, taskPatchInput } from "./schemas";
 
 function refresh() {
   revalidatePath("/");
@@ -62,26 +64,79 @@ export async function extendTaskAction(taskId: string, days: number) {
   refresh();
 }
 
-export async function setTaskStatusAction(taskId: string, status: svc.TaskStatus) {
+export type TimerResult =
+  | { ok: true; logged: number }
+  | { ok: false; question: { taskId: string; title: string; startedAt: number } }
+  | { ok: false; error: string };
+
+function timerResult(change: (db: Db) => unknown): TimerResult {
+  const db = getDb();
+  try {
+    // Compared in one transaction, so `logged` is exactly what this change added, for whichever task.
+    const logged = db.transaction(() => {
+      const before = log.totalLogged(db);
+      change(db);
+      return log.totalLogged(db) - before;
+    });
+    refresh();
+    return { ok: true, logged };
+  } catch (e) {
+    if (e instanceof log.TimerQuestion) return { ok: false, question: { taskId: e.taskId, title: e.title, startedAt: e.startedAt } };
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export async function setTaskStatusAction(taskId: string, status: svc.TaskStatus, stop?: StopChoice): Promise<TimerResult> {
   await requireSession();
-  svc.setTaskStatus(getDb(), id.parse(taskId), z.enum(["todo", "in_progress", "done"]).parse(status), Date.now());
+  const [task, to, answer] = [id.parse(taskId), z.enum(["todo", "in_progress", "done"]).parse(status), stopInput.parse(stop)];
+  return timerResult((db) => svc.setTaskStatus(db, task, to, Date.now(), answer));
+}
+
+export async function startTimerAction(taskId: string, stop?: StopChoice): Promise<TimerResult> {
+  await requireSession();
+  const [task, answer] = [id.parse(taskId), stopInput.parse(stop)];
+  return timerResult((db) => svc.startTimer(db, task, Date.now(), answer));
+}
+
+export async function stopTimerAction(taskId: string, stop?: StopChoice): Promise<TimerResult> {
+  await requireSession();
+  const [task, answer] = [id.parse(taskId), stopInput.parse(stop)];
+  return timerResult((db) => svc.stopTimer(db, task, Date.now(), answer));
+}
+
+export async function deleteTaskAction(taskId: string, stop?: StopChoice): Promise<TimerResult> {
+  await requireSession();
+  const [task, answer] = [id.parse(taskId), stopInput.parse(stop)];
+  return timerResult((db) => svc.deleteTask(db, task, Date.now(), answer));
+}
+
+/** Returns an error message, or null on success. */
+export async function addLogAction(taskId: string, input: z.input<typeof logInput>): Promise<string | null> {
+  await requireSession();
+  const parsed = logInput.safeParse(input);
+  if (!parsed.success) return parsed.error.issues[0].message;
+  log.addLog(getDb(), id.parse(taskId), parsed.data);
+  refresh();
+  return null;
+}
+
+/** Returns an error message, or null on success. */
+export async function updateLogAction(logId: string, patch: Partial<z.input<typeof logInput>>): Promise<string | null> {
+  await requireSession();
+  const parsed = logInput.partial().safeParse(patch);
+  if (!parsed.success) return parsed.error.issues[0].message;
+  log.updateLog(getDb(), id.parse(logId), parsed.data);
+  refresh();
+  return null;
+}
+
+export async function deleteLogAction(logId: string) {
+  await requireSession();
+  log.deleteLog(getDb(), id.parse(logId));
   refresh();
 }
 
-export async function startTimerAction(taskId: string) {
+export async function listLogAction(taskId: string) {
   await requireSession();
-  svc.startTimer(getDb(), id.parse(taskId), Date.now());
-  refresh();
-}
-
-export async function stopTimerAction(taskId: string) {
-  await requireSession();
-  svc.stopTimer(getDb(), id.parse(taskId), Date.now());
-  refresh();
-}
-
-export async function deleteTaskAction(taskId: string) {
-  await requireSession();
-  svc.deleteTask(getDb(), id.parse(taskId), Date.now());
-  refresh();
+  return log.listLog(getDb(), id.parse(taskId));
 }
