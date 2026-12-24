@@ -52,6 +52,8 @@ it("says why an end day cannot be saved", () => {
   expect(endDayProblem("2026-12-09", "2026-12-08")).toBe("The end day is before the start day.");
   expect(endDayProblem("2026-12-09", "2026-12-09")).toBeNull();
   expect(endDayProblem(null, null)).toBeNull();
+  expect(endDayProblem("2026-12-07", "2028-12-07")).toBeNull(); // 731 days after
+  expect(endDayProblem("2026-12-07", "2028-12-08")).toBe("The end day is more than 2 years after the start day.");
 });
 
 it("shows the end day a new start day will give", () => {

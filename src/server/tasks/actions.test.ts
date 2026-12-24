@@ -58,7 +58,17 @@ describe("timer actions", () => {
     expect(await startTimerAction(b.id)).toEqual({ ok: true, logged: 20 });
     vi.setSystemTime(NOON + 5 * 60_000);
     expect(await deleteTaskAction(b.id)).toEqual({ ok: true, logged: 5 });
-    expect(await stopTimerAction(a.id)).toEqual({ ok: true, logged: 0 });
+    expect(await stopTimerAction(a.id)).toEqual({ ok: true, logged: null });
+  });
+  it("tell a timer that was already stopped from one that ran under a minute", async () => {
+    const t = createTask(db, { title: "A" });
+    startTimer(db, t.id, NOON - 60 * 60_000);
+    expect(await stopTimerAction(t.id)).toEqual({ ok: true, logged: 60 });
+    expect(await stopTimerAction(t.id)).toEqual({ ok: true, logged: null });
+    // A late answer to "When did you stop?" too.
+    expect(await stopTimerAction(t.id, { startedAt: NOON - 60 * 60_000, at: null })).toEqual({ ok: true, logged: null });
+    startTimer(db, t.id, NOON - 20_000);
+    expect(await stopTimerAction(t.id)).toEqual({ ok: true, logged: 0 });
   });
   it("stop the timer a reminder asked about, and give its task back", async () => {
     const t = createTask(db, { title: "A" });

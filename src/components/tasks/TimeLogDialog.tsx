@@ -5,6 +5,7 @@ import { Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { changedFields } from "@/lib/changed";
 import { todayKL } from "@/lib/dates";
 import type { WorkLog } from "@/server/db/schema";
 import { addLogAction, deleteLogAction, listLogAction, updateLogAction, updateTaskAction } from "@/server/tasks/actions";
@@ -83,7 +84,7 @@ function Log({ task, hold, onSaved }: { task: TaskView; hold: (save: Promise<str
           <Entry
             key={r.id}
             row={r}
-            onSave={(day, minutes) => change(stepError(updateLogAction(r.id, { day, minutes })))}
+            onSave={(patch) => change(stepError(updateLogAction(r.id, patch)))}
             onDelete={async () => {
               const message = await change(stepError(deleteLogAction(r.id).then(() => null)));
               if (message === null) addMinutes.current?.focus();
@@ -97,7 +98,7 @@ function Log({ task, hold, onSaved }: { task: TaskView; hold: (save: Promise<str
             onSave={(text) => {
               const minutes = Number(text);
               const whole = text !== "" && Number.isInteger(minutes) && minutes >= 0 && minutes <= 100_000;
-              return change(whole ? stepError(updateTaskAction(task.id, { actualMin: minutes }).then(() => null)) : Promise.resolve("Enter whole minutes, 0 or more."));
+              return change(whole ? stepError(updateTaskAction(task.id, { actualMin: minutes }).then(() => null)) : Promise.resolve("Enter whole minutes from 0 to 100,000."));
             }}
           />
         )}
@@ -112,6 +113,17 @@ const onLeave = (save: () => void) => (e: React.FocusEvent) => {
   if (!e.currentTarget.contains(e.relatedTarget)) save();
 };
 
+/** A field's text. Until it is edited it follows the saved value, which another tab may have changed. */
+function useDraft(saved: string) {
+  const [text, setText] = useState(saved);
+  const [shown, setShown] = useState(saved);
+  if (shown !== saved) {
+    setShown(saved);
+    if (text === shown) setText(saved);
+  }
+  return [text, setText] as const;
+}
+
 function Alert({ message }: { message: string | null }) {
   return (
     message && (
@@ -122,14 +134,16 @@ function Alert({ message }: { message: string | null }) {
   );
 }
 
-function Entry({ row, onSave, onDelete }: { row: WorkLog; onSave: (day: string, minutes: number) => Promise<string | null>; onDelete: () => Promise<string | null> }) {
-  const [day, setDay] = useState(row.day);
-  const [minutes, setMinutes] = useState(String(row.minutes));
+type LogPatch = { day?: string; minutes?: number };
+
+function Entry({ row, onSave, onDelete }: { row: WorkLog; onSave: (patch: LogPatch) => Promise<string | null>; onDelete: () => Promise<string | null> }) {
+  const [day, setDay] = useDraft(row.day);
+  const [minutes, setMinutes] = useDraft(String(row.minutes));
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
-    if (day !== row.day || minutes !== String(row.minutes)) setError(await onSave(day, Number(minutes)));
-    else setError(null);
+    const patch = changedFields<LogPatch>(row, { day, minutes: Number(minutes) });
+    setError(Object.keys(patch).length ? await onSave(patch) : null);
   }
 
   function cancel(e: React.KeyboardEvent) {
@@ -166,7 +180,7 @@ function Entry({ row, onSave, onDelete }: { row: WorkLog; onSave: (day: string, 
 
 /** Time recorded before entries had days: one total, edited as a whole. */
 function Earlier({ minutes: saved, onSave }: { minutes: number; onSave: (minutes: string) => Promise<string | null> }) {
-  const [minutes, setMinutes] = useState(String(saved));
+  const [minutes, setMinutes] = useDraft(String(saved));
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
@@ -193,7 +207,7 @@ function Earlier({ minutes: saved, onSave }: { minutes: number; onSave: (minutes
         className="flex flex-wrap items-center gap-2"
       >
         <span className="flex-1 text-xs text-text-muted">Earlier time</span>
-        <Input type="number" aria-label="Earlier time in minutes" min={0} value={minutes} onChange={(e) => setMinutes(e.target.value)} className="w-20" />
+        <Input type="number" aria-label="Earlier time in minutes" min={0} max={100_000} value={minutes} onChange={(e) => setMinutes(e.target.value)} className="w-20" />
         {/* Keeps the minutes in line with the entries above, which end in a delete button. */}
         <span aria-hidden="true" className="w-7" />
         <Alert message={error} />
@@ -203,7 +217,9 @@ function Earlier({ minutes: saved, onSave }: { minutes: number; onSave: (minutes
 }
 
 function AddTime({ minutesRef, onAdd }: { minutesRef: React.Ref<HTMLInputElement>; onAdd: (day: string, minutes: number) => Promise<string | null> }) {
-  const [day, setDay] = useState(() => todayKL());
+  // Today until another day is picked, also when the dialog stays open past midnight.
+  const [picked, setPicked] = useState<string | null>(null);
+  const day = picked ?? todayKL();
   const [minutes, setMinutes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const adding = useRef(false);
@@ -222,7 +238,7 @@ function AddTime({ minutesRef, onAdd }: { minutesRef: React.Ref<HTMLInputElement
   return (
     <form noValidate onSubmit={add} className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
       <h3 className="basis-full text-xs text-text-muted">Add time</h3>
-      <Input type="date" aria-label="Day to add time to" max={todayKL()} value={day} onChange={(e) => setDay(e.target.value)} className="flex-1" />
+      <Input type="date" aria-label="Day to add time to" max={todayKL()} value={day} onChange={(e) => setPicked(e.target.value)} className="flex-1" />
       <Input ref={minutesRef} type="number" aria-label="Minutes to add" placeholder="min" min={1} max={1440} value={minutes} onChange={(e) => setMinutes(e.target.value)} className="w-20" />
       <Button type="submit" size="sm">
         Add

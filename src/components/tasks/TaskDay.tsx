@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { addDays, isPlanDate } from "@/lib/dates";
+import { addDays, isPlanDate, todayKL } from "@/lib/dates";
 import { nextMonday, nextWorkday } from "@/lib/span";
 import { updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
@@ -15,9 +15,11 @@ import { useHeldClose } from "./useHeldClose";
 
 const weekday = new Intl.DateTimeFormat("en-MY", { timeZone: "UTC", weekday: "long" });
 
-type ItemsProps = { task: TaskView; today: string; onMove: (day: string | null) => void; onPick: () => void };
+type ItemsProps = { task: TaskView; onMove: (day: string | null) => void; onPick: () => void };
 
-export function DayItems({ task, today, onMove, onPick }: ItemsProps) {
+export function DayItems({ task, onMove, onPick }: ItemsProps) {
+  // Read when the menu opens: the row may have been on screen since yesterday.
+  const today = todayKL();
   const next = nextWorkday(today);
   const monday = nextMonday(today);
   return (

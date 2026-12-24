@@ -44,7 +44,7 @@ const rowCls = "rounded-md border border-border bg-surface px-3 py-2 backdrop-bl
 const valueCls = "cursor-pointer rounded-sm underline decoration-dotted underline-offset-2 outline-none hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-7 pointer-coarse:leading-7";
 
 /** A timer action, and what to do once it has worked. */
-type Job = { run: (stop?: StopChoice) => Promise<TimerResult>; then?: (logged: number, stop?: StopChoice) => void };
+type Job = { run: (stop?: StopChoice) => Promise<TimerResult>; then?: (logged: number | null, stop?: StopChoice) => void };
 
 export function TaskRow({ task, goals, planItems, projects, showSchedule }: { task: TaskView; goals: Option[]; planItems: Option[]; projects: Option[]; showSchedule?: boolean }) {
   const [estimating, setEstimating] = useState(false);
@@ -202,7 +202,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
               (done ? (
                 day
               ) : (
-                <DayButton buttonRef={dayButton} text={day} className={valueCls} task={task} today={today} onMove={move} onPick={() => openDialog("day", dayButton.current)} />
+                <DayButton buttonRef={dayButton} text={day} className={valueCls} task={task} onMove={move} onPick={() => openDialog("day", dayButton.current)} />
               ))}
             {task.status === "in_progress" && " · in progress"}
             {task.source === "email" && " · from email"}
@@ -237,7 +237,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
               variant="ghost"
               onClick={() =>
                 void (running
-                  ? act({ ...stopJob, then: (logged, stop) => showAfterStop(task, stop?.at === null ? "skipped" : logged) }, task.timerStartedAt)
+                  ? act({ ...stopJob, then: (logged, stop) => showAfterStop(task, logged !== null && stop?.at === null ? "skipped" : logged) }, task.timerStartedAt)
                   : act({ run: (stop) => startTimerAction(task.id, stop), then: () => clearAfterStop(task.id) }))
               }
             >
@@ -272,10 +272,10 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
               {!done && (
                 <>
                   <DropdownMenuLabel>Day</DropdownMenuLabel>
-                  <DayItems task={task} today={today} onMove={move} onPick={() => openDialog("day")} />
+                  <DayItems task={task} onMove={move} onPick={() => openDialog("day")} />
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => openDialog("duration")}>Duration…</DropdownMenuItem>
-                  <ExtendItems task={task} today={today} onExtend={(days) => void change(extendTaskAction(task.id, days))} />
+                  <ExtendItems task={task} onExtend={(days) => void change(extendTaskAction(task.id, days))} />
                   <DropdownMenuSeparator />
                 </>
               )}

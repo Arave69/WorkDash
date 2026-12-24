@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { DayWatch } from "@/components/layout/DayWatch";
 import { Header } from "@/components/layout/Header";
 import { Shell } from "@/components/layout/Shell";
 import { requireSession } from "@/server/auth/require";
@@ -38,6 +39,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         initials={name ? name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : null}
       >
         <Header />
+        <DayWatch day={today} />
         <TimerWatch renderedAt={new Date().getTime()} />
         <main className="flex-1 px-4 pt-4 pb-6 md:px-6">{children}</main>
       </Shell>

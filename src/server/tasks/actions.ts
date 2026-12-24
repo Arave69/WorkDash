@@ -66,8 +66,9 @@ export async function extendTaskAction(taskId: string, days: number) {
   refresh();
 }
 
+/** `logged` is null when a stop found no timer running. */
 export type TimerResult =
-  | { ok: true; logged: number }
+  | { ok: true; logged: number | null }
   | { ok: false; question: { taskId: string; title: string; startedAt: number } }
   | { ok: false; error: string };
 
@@ -103,11 +104,16 @@ export async function startTimerAction(taskId: string, stop?: StopChoice): Promi
 export async function stopTimerAction(taskId: string, stop?: StopChoice): Promise<TimerResult> {
   await requireSession();
   const [task, answer] = [id.parse(taskId), stopInput.parse(stop)];
-  return timerResult((db) => svc.stopTimer(db, task, Date.now(), answer));
+  let running = false;
+  const r = timerResult((db) => {
+    running = svc.runningTasks(db).some((t) => t.id === task);
+    svc.stopTimer(db, task, Date.now(), answer);
+  });
+  return r.ok && !running ? { ...r, logged: null } : r;
 }
 
 /** For the "Still working?" reminder: stops only the timer it asked about, never a newer one. Returns the task as it is now. */
-export async function stopAskedTimerAction(taskId: string, stop: StopChoice): Promise<{ ok: true; logged: number; task: TaskView } | Extract<TimerResult, { ok: false }>> {
+export async function stopAskedTimerAction(taskId: string, stop: StopChoice): Promise<(Extract<TimerResult, { ok: true }> & { task: TaskView }) | Extract<TimerResult, { ok: false }>> {
   await requireSession();
   const [task, answer] = [id.parse(taskId), stopInput.unwrap().parse(stop)];
   let view!: TaskView;

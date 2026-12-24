@@ -73,9 +73,13 @@ export function endAfterMove(s: Span, start: string): string {
   return start ? (s.endDate ?? "") : "";
 }
 
+/** Two years, a leap day included. Days are counted one by one, so a mistyped year would slow every page that shows the task. */
+export const MAX_SPAN_MS = 731 * 86_400_000;
+
 /** Why a form's end day cannot be saved with its start day, or null. */
 export function endDayProblem(start: string | null, end: string | null): string | null {
   if (!end) return null;
   if (!start) return "An end day needs a start day.";
-  return end < start ? "The end day is before the start day." : null;
+  if (end < start) return "The end day is before the start day.";
+  return Date.parse(end) - Date.parse(start) > MAX_SPAN_MS ? "The end day is more than 2 years after the start day." : null;
 }

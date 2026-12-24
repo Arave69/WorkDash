@@ -2,7 +2,7 @@ import { and, asc, between, eq, gte, isNotNull, isNull, lt, lte, ne, or, sql, ty
 import type { Db } from "@/server/db/client";
 import { tasks, workLog, type Task } from "@/server/db/schema";
 import { isPlanDate, isWeekend } from "@/lib/dates";
-import { countDays, endFor, extendSpan, moveSpan } from "@/lib/span";
+import { countDays, endFor, extendSpan, MAX_SPAN_MS, moveSpan } from "@/lib/span";
 import { needsStopAnswer, type Running, type StopChoice } from "@/lib/timer";
 import type { z } from "zod";
 import { loggedByTask, stopAndLog } from "./log";
@@ -58,8 +58,6 @@ export function createEmailTasks(db: Db, items: z.output<typeof emailTasksInput>
   );
 }
 
-const MAX_SPAN_MS = 731 * 86_400_000;
-
 function checkDay(day: string): string {
   if (!isPlanDate(day)) throw new Error("Pick a real day from 2000 to 2199");
   return day;
@@ -78,7 +76,6 @@ function dayColumns(t: Task, patch: TaskPatch): Partial<Task> {
     if (!scheduledFor) throw new Error("An end day needs a start day");
     if (endDate < scheduledFor) throw new Error("The end day is before the start day");
     checkDay(scheduledFor);
-    // Days are counted one by one, so a mistyped year would slow every page that shows the task.
     if (Date.parse(endDate) - Date.parse(scheduledFor) > MAX_SPAN_MS) throw new Error("The end day is too far away");
     if (endDate === scheduledFor) endDate = null;
     else if (countDays(scheduledFor, endDate, includeWeekends) === 0) includeWeekends = true;

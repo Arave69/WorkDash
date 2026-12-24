@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { changedFields, withCurrent } from "@/lib/changed";
+import { taskFormPatch, withCurrent } from "@/lib/changed";
 import { endAfterMove, endDayProblem } from "@/lib/span";
 import type { Task } from "@/server/db/schema";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ const str = (v: FormDataEntryValue | null) => (v === null || v === "" ? null : S
 
 const selectCls = "h-9 w-full rounded-md border border-input bg-surface-2 px-2 text-sm";
 
-/** Opened from the task row's actions menu, so the row owns `open`. */
+/** Opened from the task row's actions menu. TaskDialogs owns `open`, not the row. */
 export function TaskEditDialog({
   open,
   onOpenChange,
@@ -68,7 +68,7 @@ function EditForm({
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const patch = changedFields<Parameters<typeof updateTaskAction>[1]>({ ...before, priority: before.priority as 1 | 2 | 3 }, {
+    const patch = taskFormPatch({ ...before, priority: before.priority as 1 | 2 | 3 }, {
       title: String(form.get("title")),
       notes: str(form.get("notes")),
       priority: Number(form.get("priority")) as 1 | 2 | 3,
@@ -97,7 +97,7 @@ function EditForm({
         <Input name="title" defaultValue={before.title} required maxLength={300} />
       </Field>
       <Field label="Notes">
-        <Textarea name="notes" defaultValue={before.notes ?? ""} rows={3} />
+        <Textarea name="notes" defaultValue={before.notes ?? ""} rows={3} maxLength={5000} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Priority">
@@ -138,7 +138,7 @@ function EditForm({
         </Field>
         {before.actualMin > 0 && (
           <Field label="Earlier time (min)">
-            <Input type="number" name="actualMin" min={0} defaultValue={before.actualMin} />
+            <Input type="number" name="actualMin" min={0} max={100_000} defaultValue={before.actualMin} />
           </Field>
         )}
       </div>

@@ -11,7 +11,8 @@ import type { TaskView } from "@/server/tasks/view";
 import { openTaskDialog } from "./taskDialog";
 import { stepError } from "./TaskSteps";
 
-type Stopped = { task: TaskView; logged: number | "skipped"; focused: boolean; edited?: boolean };
+/** `logged` is null when the timer was already stopped, for example in another tab. */
+type Stopped = { task: TaskView; logged: number | null | "skipped"; focused: boolean; edited?: boolean };
 
 // Outside the row: stopping can move the row to another list, or off the page. `task` is what is needed to show it there.
 const stops = new Map<string, Stopped>();
@@ -52,6 +53,7 @@ function markFocused(stop: Stopped) {
 export function stopText({ logged, edited }: Stopped): string {
   if (edited) return "Time updated";
   if (logged === "skipped") return "Not logged";
+  if (logged === null) return "This timer was already stopped.";
   return logged ? `Logged ${fmtMin(logged)}` : "Less than a minute, not logged";
 }
 

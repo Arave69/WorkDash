@@ -17,8 +17,8 @@ import { useHeldClose } from "./useHeldClose";
 const week = (weekends: boolean) => (weekends ? 7 : 5);
 
 /** "Extend by…" menu items, for a task that has started. */
-export function ExtendItems({ task, today, onExtend }: { task: TaskView; today: string; onExtend: (days: number) => void }) {
-  const started = task.status === "in_progress" || (task.scheduledFor !== null && task.scheduledFor <= today);
+export function ExtendItems({ task, onExtend }: { task: TaskView; onExtend: (days: number) => void }) {
+  const started = task.status === "in_progress" || (task.scheduledFor !== null && task.scheduledFor <= todayKL());
   if (!started) return null;
   return (
     <>

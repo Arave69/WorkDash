@@ -238,6 +238,14 @@ describe("multi-day tasks", () => {
     setDuration(db, t.id, 5, false, "2026-12-09");
     expect(updateTask(db, t.id, { includeWeekends: true })).toMatchObject({ scheduledFor: "2026-12-09", endDate: "2026-12-15", includeWeekends: true });
   });
+  it("a new start day together with the weekend option keeps the length, unless an end day is given", () => {
+    const days = { scheduledFor: "2026-12-09", includeWeekends: true };
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-07" });
+    setDuration(db, t.id, 5, false, "2026-12-07");
+    expect(updateTask(db, t.id, days)).toMatchObject({ ...days, endDate: "2026-12-15" });
+    setDuration(db, t.id, 5, false, "2026-12-07");
+    expect(updateTask(db, t.id, { ...days, scheduledFor: "2026-12-10", endDate: "2026-12-11" })).toMatchObject({ scheduledFor: "2026-12-10", endDate: "2026-12-11", includeWeekends: true });
+  });
   it("a weekend-only range switches the weekend option on", () => {
     const t = createTask(db, { title: "A", scheduledFor: "2026-12-12" });
     expect(updateTask(db, t.id, { endDate: "2026-12-13" })).toMatchObject({ endDate: "2026-12-13", includeWeekends: true });
