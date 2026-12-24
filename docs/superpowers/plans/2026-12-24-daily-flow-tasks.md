@@ -200,7 +200,7 @@ it("rejects impossible dates", () => {
 **Interfaces — Consumes:** Task 1 tables; `dayStartMs`, `todayKL`.
 
 **Interfaces — Produces:**
-- `timer.ts`: `LONG_TIMER_MS = 3 * 60 * 60_000`; `needsStopAnswer(startedAt: number, nowMs: number): boolean` (more than 3 hours, or a different Kuala Lumpur day); `type StopChoice = { at: number } | "discard"`.
+- `timer.ts`: `LONG_TIMER_MS = 3 * 60 * 60_000`; `needsStopAnswer(startedAt: number, nowMs: number): boolean` (more than 3 hours, or a different Kuala Lumpur day); `type StopChoice = { startedAt: number; at: number | null }` (an answer counts only for the timer with that start; `at: null` means do not log).
 - `log.ts`:
   - `class TimerQuestion extends Error { taskId: string; title: string; startedAt: number }`
   - `splitByDay(startMs: number, endMs: number): { day: string; minutes: number; startedAt: number; endedAt: number }[]` (each part rounded to whole minutes; parts of 0 dropped)
@@ -236,7 +236,7 @@ it("splits work across midnight", () => {
   const t = createTask(db, { title: "A" });
   startTimer(db, t.id, at(D, "23:30"));
   const end = at("2026-12-08", "00:45");
-  stopTimer(db, t.id, end, { at: end });
+  stopTimer(db, t.id, end, { startedAt: at(D, "23:30"), at: end });
   expect(listLog(db, t.id).map((l) => [l.day, l.minutes])).toEqual([["2026-12-08", 45], [D, 30]]);
 });
 it("logs nothing under a minute", () => {
@@ -266,15 +266,15 @@ it("asks before saving a long or overnight timer, and changes nothing until answ
   ]) expect(go).toThrow(TimerQuestion);
   expect(listLog(db, a.id)).toEqual([]);
   expect(listTasks(db).find((t) => t.id === a.id)).toMatchObject({ timerStartedAt: at(D, "09:00"), status: "in_progress" });
-  startTimer(db, b.id, late, { at: at(D, "10:00") });
+  startTimer(db, b.id, late, { startedAt: at(D, "09:00"), at: at(D, "10:00") });
   expect(listLog(db, a.id)).toMatchObject([{ minutes: 60 }]);
 });
 it("discards on request, and refuses a stop time before the start or in the future", () => {
   const t = createTask(db, { title: "A" });
   startTimer(db, t.id, at(D, "09:00"));
-  expect(() => stopTimer(db, t.id, at(D, "14:00"), { at: at(D, "08:59") })).toThrow();
-  expect(() => stopTimer(db, t.id, at(D, "14:00"), { at: at(D, "14:01") })).toThrow();
-  expect(stopTimer(db, t.id, at(D, "14:00"), "discard").timerStartedAt).toBeNull();
+  expect(() => stopTimer(db, t.id, at(D, "14:00"), { startedAt: at(D, "09:00"), at: at(D, "08:59") })).toThrow();
+  expect(() => stopTimer(db, t.id, at(D, "14:00"), { startedAt: at(D, "09:00"), at: at(D, "14:01") })).toThrow();
+  expect(stopTimer(db, t.id, at(D, "14:00"), { startedAt: at(D, "09:00"), at: null }).timerStartedAt).toBeNull();
   expect(listLog(db, t.id)).toEqual([]);
 });
 it("keeps logged time when the task is deleted, under its last title", () => {
@@ -293,7 +293,7 @@ it("cannot start a finished task", () => {
 
 `timer.test.ts`: `needsStopAnswer` is false at exactly 3 hours, true one millisecond later, and true for 23:50 to 00:05.
 
-`apply.test.ts`: a `task.update` card with `status: "done"` on a task whose timer has run 4 hours returns `{ status: "blocked" }`, the suggestion row is still `pending`, and the task is unchanged. After `stopTimer(…, "discard")`, accepting returns `accepted`.
+`apply.test.ts`: a `task.update` card with `status: "done"` on a task whose timer has run 4 hours returns `{ status: "blocked" }`, the suggestion row is still `pending`, and the task is unchanged. After stopping it with `at: null`, accepting returns `accepted`.
 
 `actions.test.ts`: copy the cookie and `next/navigation` mocks from `src/app/api/projects/screenshots.test.ts`. A table of every exported function of `@/server/tasks/actions`, taken from `Object.entries(await import(…))`, rejects with "REDIRECT" when signed out. Signed in, `stopTimerAction` on a 4-hour timer resolves to `{ ok: false, question: { taskId, title, startedAt } }`.
 
