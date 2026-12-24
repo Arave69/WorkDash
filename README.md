@@ -6,15 +6,16 @@ Design: [docs/superpowers/specs/2026-12-02-command-center-design.md](docs/superp
 
 ## What works now (Phases 1–3)
 
-- **Today**: quick-add tasks (end with `~30m`, `~1.5h` or `~1h30m` to set an estimate), start/stop timer, daily efficiency and a 7-day chart, goals snapshot.
-- **Tasks**: backlog with status filters, edit dialog, schedule-for-today.
+- **Today**: quick-add tasks (end with `~30m`, `~1.5h` or `~1h30m` to set an estimate), see how much of the day's plan is done, a 7-day chart and a goals snapshot. A task that lasts several days stays on Today ("Day 3 of 5") until it is finished.
+- **Tasks**: backlog with status filters. Click a task's estimate, time or day to change only that; duration and the full edit form are in the "…" menu.
+- **Steps and progress**: split a task into steps as they become clear. The row shows finished steps, or logged time against the estimate when there are no steps.
+- **Work log**: one timer runs at a time. Stopping it saves the time to that day, then asks what you finished and what is next. A timer that ran for more than 3 hours or started on another day first asks when you stopped. Time can be added or corrected by hand.
+- **"Still working?"**: a reminder appears when a timer reaches the task's estimate, or after an hour without one, and then every hour. Turn it off, or turn on Windows notifications, under **Reminders** on Today.
 - **Goals**: short- and long-term goals, linked tasks, automatic or manual progress.
 - **Growth**: skills, certifications, projects and achievements. A done item has **Draft resume bullet**, which asks Claude for 2–3 bullets.
 - **Resume**: profile, roles with sortable bullets, education, done certifications and skills pulled from Growth, copy as plain text. **Import resume** reads a PDF or DOCX (up to 5 MB, text-based, not scanned) on this laptop and asks Claude to turn it into role and bullet cards.
 - **Chat** (`Chat` button or `Ctrl+J`): talks to your local `claude` CLI. The header pill shows *Local Claude Connected* or *Offline*.
 - **Radar** and **Lab** (Phase 3): see the sections below.
-
-Phase 4 (read-only Google) is described in the design doc.
 
 ### How the chat keeps your data safe
 
