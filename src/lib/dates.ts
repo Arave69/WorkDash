@@ -55,3 +55,13 @@ export function isWeekend(day: string): boolean {
 export function dayStartMs(day: string): number {
   return Date.parse(`${day}T00:00:00+08:00`);
 }
+
+/** A moment as the Kuala Lumpur "YYYY-MM-DDTHH:mm" a datetime-local field takes, whatever the computer's zone is. */
+export function klInput(ms: number): string {
+  return new Date(ms + 8 * 3_600_000).toISOString().slice(0, 16);
+}
+
+/** The reverse of `klInput`. NaN when the field is empty or incomplete. */
+export function klInputMs(value: string): number {
+  return Date.parse(`${value}:00+08:00`);
+}

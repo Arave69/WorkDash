@@ -1,4 +1,4 @@
-import type { Task } from "@/server/db/schema";
+import type { TaskView } from "@/server/tasks/view";
 import { TaskRow } from "./TaskRow";
 import type { Option } from "./TaskEditDialog";
 
@@ -10,7 +10,7 @@ export function TaskList({
   showSchedule,
   empty = "No tasks yet.",
 }: {
-  tasks: Task[];
+  tasks: TaskView[];
   goals: Option[];
   planItems: Option[];
   projects: Option[];

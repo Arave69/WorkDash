@@ -59,3 +59,10 @@ export function nextWorkday(day: string): string {
 export function nextMonday(day: string): string {
   return addDays(weekRange(day)[0], 7);
 }
+
+/** "Day 3 of 5" or "2 days over", for a multi-day task. */
+export function spanLabel(s: ReturnType<typeof spanState>): string | null {
+  if (s.kind === "day") return `Day ${s.n} of ${s.of}`;
+  if (s.kind === "over") return `${s.days} ${s.days === 1 ? "day" : "days"} over`;
+  return null;
+}

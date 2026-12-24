@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dayStartMs, isRealDate, isWeekend, monthRange, todayKL, weekRange } from "./dates";
+import { addDays, dayStartMs, isRealDate, isWeekend, monthRange, todayKL, weekRange, klInput, klInputMs } from "./dates";
 
 describe("weekRange", () => {
   it("runs Monday to Sunday", () => expect(weekRange("2026-12-09")).toEqual(["2026-12-07", "2026-12-13"]));
@@ -46,4 +46,14 @@ describe("isWeekend", () => {
 
 describe("dayStartMs", () => {
   it("is midnight in Kuala Lumpur", () => expect(dayStartMs("2026-12-07")).toBe(Date.UTC(2026, 11, 6, 16)));
+});
+
+describe("klInput", () => {
+  it("writes a moment as Kuala Lumpur date and time, to the minute", () => {
+    expect(klInput(Date.parse("2026-12-02T16:30:59Z"))).toBe("2026-12-03T00:30");
+  });
+  it("reads it back as Kuala Lumpur time", () => {
+    expect(klInputMs("2026-12-03T00:30")).toBe(Date.parse("2026-12-02T16:30:00Z"));
+  });
+  it("gives NaN for an empty value", () => expect(klInputMs("")).toBeNaN());
 });

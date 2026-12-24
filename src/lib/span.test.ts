@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { countDays, endFor, extendSpan, moveSpan, nextMonday, nextWorkday, spanState } from "./span";
+import { describe, expect, it } from "vitest";
+import { countDays, endFor, extendSpan, moveSpan, nextMonday, nextWorkday, spanState, spanLabel } from "./span";
 
 // 2026-12-07 is a Monday
 it("counts working days", () => {
@@ -36,4 +36,13 @@ it("moves and extends", () => {
   expect(nextWorkday("2026-12-11")).toBe("2026-12-14");
   expect(nextMonday("2026-12-07")).toBe("2026-12-14");
   expect(nextMonday("2026-12-13")).toBe("2026-12-14");
+});
+
+describe("spanLabel", () => {
+  it("names the day of a running task", () => expect(spanLabel({ kind: "day", n: 3, of: 5 })).toBe("Day 3 of 5"));
+  it("counts days over", () => {
+    expect(spanLabel({ kind: "over", days: 1 })).toBe("1 day over");
+    expect(spanLabel({ kind: "over", days: 2 })).toBe("2 days over");
+  });
+  it("says nothing otherwise", () => expect(spanLabel({ kind: "single" })).toBeNull());
 });

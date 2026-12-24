@@ -1,19 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
-import { EllipsisIcon, PlayIcon, SquareIcon } from "lucide-react";
-import type { Task } from "@/server/db/schema";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { EllipsisIcon, ListChecksIcon, PlayIcon, SquareIcon } from "lucide-react";
+import type { TaskView } from "@/server/tasks/view";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useUndoable } from "@/lib/useUndoable";
-import { deleteTaskAction, setTaskStatusAction, startTimerAction, stopTimerAction, updateTaskAction } from "@/server/tasks/actions";
+import { deleteTaskAction, setTaskStatusAction, startTimerAction, stopTimerAction, updateTaskAction, type TimerResult } from "@/server/tasks/actions";
 import { todayKL } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { fmtMin } from "@/lib/format";
 import { dueClass } from "@/lib/due";
+import { progressOf } from "@/lib/progress";
+import { spanLabel, spanState } from "@/lib/span";
+import { needsStopAnswer, type StopChoice } from "@/lib/timer";
+import { AfterStop } from "./AfterStop";
+import { StopQuestion } from "./StopQuestion";
 import { TaskEditDialog, type Option } from "./TaskEditDialog";
+import { TaskProgress } from "./TaskProgress";
+import { TaskSteps } from "./TaskSteps";
 
 export const PRIORITY = { 1: "High", 2: "Med", 3: "Low" } as const;
 
@@ -31,23 +38,74 @@ function Elapsed({ since }: { since: number }) {
   );
 }
 
-const rowCls = "flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2 backdrop-blur-md";
+const rowCls = "rounded-md border border-border bg-surface px-3 py-2 backdrop-blur-md";
 
-export function TaskRow({ task, goals, planItems, projects, showSchedule }: { task: Task; goals: Option[]; planItems: Option[]; projects: Option[]; showSchedule?: boolean }) {
+// Outside the row: stopping can move the row to another list, which mounts it afresh.
+const stopped = new Map<string, number | "skipped">();
+const watchers = new Set<() => void>();
+function setStopped(taskId: string, logged: number | "skipped" | null) {
+  if (logged === null) stopped.delete(taskId);
+  else stopped.set(taskId, logged);
+  watchers.forEach((w) => w());
+}
+function watch(w: () => void) {
+  watchers.add(w);
+  return () => void watchers.delete(w);
+}
+
+/** A timer action, and what to do once it has worked. */
+type Job = { run: (stop?: StopChoice) => Promise<TimerResult>; then?: (logged: number, stop?: StopChoice) => void };
+
+export function TaskRow({ task, goals, planItems, projects, showSchedule }: { task: TaskView; goals: Option[]; planItems: Option[]; projects: Option[]; showSchedule?: boolean }) {
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
+  const [ask, setAsk] = useState<{ job: Job; title: string; startedAt: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
+  const afterStop = useSyncExternalStore(watch, () => stopped.get(task.id) ?? null, () => null);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const stepsId = useId();
+
+  /** Every timer action ends here. Returns the error message, if there is one. */
+  async function attempt(job: Job, stop?: StopChoice): Promise<string | null> {
+    setBusy(true);
+    const r = await job.run(stop).catch(() => ({ ok: false as const, error: "That didn't save. Try again." }));
+    setBusy(false);
+    if (r.ok) {
+      setAsk(null);
+      job.then?.(r.logged, stop);
+    } else if ("question" in r) setAsk({ job, title: r.question.title, startedAt: r.question.startedAt });
+    else return r.error;
+    return null;
+  }
+
+  /** `stopping` is the start of this row's timer when the action would stop it. */
+  async function act(job: Job, stopping: number | null = null) {
+    if (busy) return;
+    setError(null);
+    if (stopping !== null && needsStopAnswer(stopping, Date.now())) setAsk({ job, title: task.title, startedAt: stopping });
+    else setError(await attempt(job));
+  }
+
+  const stopJob: Job = { run: (stop) => stopTimerAction(task.id, stop) };
+
   const removal = useUndoable(async () => {
+    let deleted = false;
+    const message = await attempt({ run: (stop) => deleteTaskAction(task.id, stop), then: () => (deleted = true) });
+    setError(message);
     // Throwing brings the row back: the task was not deleted.
-    if (!(await deleteTaskAction(task.id)).ok) throw new Error("Not deleted");
+    if (!deleted) throw new Error("Not deleted");
   });
   const done = task.status === "done";
   const running = task.timerStartedAt != null;
   const today = todayKL();
   const project = projects.find((p) => p.id === task.projectId);
+  const span = done ? null : spanLabel(spanState(task, today));
 
   if (removal.state !== "idle") {
     return (
-      <li className={cn(rowCls, "text-sm text-text-muted")}>
+      <li className={cn(rowCls, "flex items-center gap-3 text-sm text-text-muted")}>
         <span role="status" className="min-w-0 flex-1 truncate">
           Deleted &ldquo;{task.title}&rdquo;.
         </span>
@@ -62,72 +120,121 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
 
   return (
     // Checkbox, title, then the one frequent action (Start/Stop); the rest sit in the "…" menu.
-    <li data-task-row="" className={cn(rowCls, "has-[[data-task-toggle]:focus-visible]:border-brand", pending && "opacity-60")}>
-      <Checkbox
-        data-task-toggle=""
-        checked={done}
-        aria-label={done ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
-        onCheckedChange={(v) => start(async () => void (await setTaskStatusAction(task.id, v ? "done" : "todo")))}
-      />
-      <div className="min-w-0 flex-1">
-        <p className={cn("text-sm break-words sm:truncate", done && "text-text-muted line-through")}>{task.title}</p>
-        <p className="text-xs text-text-muted">
-          {task.priority === 1 ? <span className="hud-pill text-brand shadow-glow">High</span> : PRIORITY[task.priority as 2 | 3]}
-          {task.estimateMin != null && ` · est ${fmtMin(task.estimateMin)}`}
-          {task.actualMin > 0 && ` · actual ${fmtMin(task.actualMin)}`}
-          {task.status === "in_progress" && " · in progress"}
-          {task.source === "email" && " · from email"}
-          {project && (
-            <>
-              {" · "}
-              <Link href={`/projects/${project.id}`} className="text-brand underline-offset-2 hover:underline">
-                {project.title}
-              </Link>
-            </>
-          )}
-          {showSchedule && task.scheduledFor && ` · ${task.scheduledFor === today ? "today" : task.scheduledFor}`}
-          {task.dueDate && (
-            <span className={done ? "" : dueClass(task.dueDate, today, 2)}>
-              {" "}· due {task.dueDate}
-              {!done && task.dueDate < today && " (overdue)"}
+    <li data-task-row="" className={cn(rowCls, "has-[[data-task-toggle]:focus-visible]:border-brand", (pending || busy) && "opacity-60")}>
+      <div className="flex items-center gap-3">
+        <Checkbox
+          data-task-toggle=""
+          checked={done}
+          aria-label={done ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
+          onCheckedChange={(v) => void act({ run: (stop) => setTaskStatusAction(task.id, v ? "done" : "todo", stop) }, v ? task.timerStartedAt : null)}
+        />
+        <div className="min-w-0 flex-1">
+          <p className={cn("text-sm break-words sm:truncate", done && "text-text-muted line-through")}>{task.title}</p>
+          <p className="text-xs text-text-muted">
+            {task.priority === 1 ? <span className="hud-pill text-brand shadow-glow">High</span> : PRIORITY[task.priority as 2 | 3]}
+            {task.estimateMin != null && ` · est ${fmtMin(task.estimateMin)}`}
+            {/* The time bar already says it. */}
+            {task.totalMin > 0 && progressOf(task).kind !== "time" && ` · ${fmtMin(task.totalMin)} logged`}
+            {task.todayMin > 0 && ` · ${fmtMin(task.todayMin)} today`}
+            {span && ` · ${span}`}
+            {task.status === "in_progress" && " · in progress"}
+            {task.source === "email" && " · from email"}
+            {project && (
+              <>
+                {" · "}
+                <Link href={`/projects/${project.id}`} className="text-brand underline-offset-2 hover:underline">
+                  {project.title}
+                </Link>
+              </>
+            )}
+            {showSchedule && task.scheduledFor && ` · ${task.scheduledFor === today ? "today" : task.scheduledFor}`}
+            {task.dueDate && (
+              <span className={done ? "" : dueClass(task.dueDate, today, 2)}>
+                {" "}· due {task.dueDate}
+                {!done && task.dueDate < today && " (overdue)"}
+              </span>
+            )}
+          </p>
+          <TaskProgress task={task} />
+        </div>
+        <div className="touch-targets flex shrink-0 items-center gap-1">
+          {running && (
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden="true" className="animate-ping-dot size-1.5 rounded-full bg-success" />
+              <Elapsed since={task.timerStartedAt!} />
             </span>
           )}
-        </p>
-      </div>
-      <div className="touch-targets flex shrink-0 items-center gap-1">
-        {running && (
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="animate-ping-dot size-1.5 rounded-full bg-success" />
-            <Elapsed since={task.timerStartedAt!} />
-          </span>
-        )}
-        {!done && (
-          <Button size="sm" variant="ghost" onClick={() => start(async () => void (await (running ? stopTimerAction(task.id) : startTimerAction(task.id))))}>
-            {running ? <SquareIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
-            {/* Phones show the icon only; the word stays for screen readers. */}
-            <span className="max-sm:sr-only">{running ? "Stop" : "Start"}</span>
-          </Button>
-        )}
-        {/* Not modal: the Edit item opens a dialog, and a modal menu would leave the page inert. */}
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button autoFocus={removal.restored} size="icon-sm" variant="ghost" aria-label={`More actions for "${task.title}"`}>
-              <EllipsisIcon />
+          {!done && (
+            <Button
+              ref={startButton}
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                void (running
+                  ? act({ ...stopJob, then: (logged, stop) => setStopped(task.id, stop?.at === null ? "skipped" : logged) }, task.timerStartedAt)
+                  : act({ run: (stop) => startTimerAction(task.id, stop), then: () => setStopped(task.id, null) }))
+              }
+            >
+              {running ? <SquareIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
+              {/* Phones show the icon only; the word stays for screen readers. */}
+              <span className="max-sm:sr-only">{running ? "Stop" : "Start"}</span>
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-auto">
-            {showSchedule && !done && task.scheduledFor !== today && (
-              <DropdownMenuItem onSelect={() => start(() => updateTaskAction(task.id, { scheduledFor: today }))}>Move to today</DropdownMenuItem>
-            )}
-            <DropdownMenuItem onSelect={() => setEditing(true)}>Edit…</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={removal.arm}>
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <TaskEditDialog task={task} goals={goals} planItems={planItems} projects={projects} open={editing} onOpenChange={setEditing} />
+          )}
+          <Button size="icon-sm" variant="ghost" aria-expanded={showSteps} aria-controls={showSteps ? stepsId : undefined} aria-label={`Steps for "${task.title}"`} onClick={() => setShowSteps(!showSteps)}>
+            <ListChecksIcon />
+          </Button>
+          {/* Not modal: the Edit item opens a dialog, and a modal menu would leave the page inert. */}
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button autoFocus={removal.restored} size="icon-sm" variant="ghost" aria-label={`More actions for "${task.title}"`}>
+                <EllipsisIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto">
+              {showSchedule && !done && task.scheduledFor !== today && (
+                <DropdownMenuItem onSelect={() => start(() => updateTaskAction(task.id, { scheduledFor: today }))}>Move to today</DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => setEditing(true)}>Edit…</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => (running ? void act({ ...stopJob, then: removal.arm }, task.timerStartedAt) : removal.arm())}
+              >
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <TaskEditDialog task={task} goals={goals} planItems={planItems} projects={projects} open={editing} onOpenChange={setEditing} />
+        </div>
       </div>
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-danger">
+          {error}
+        </p>
+      )}
+      {afterStop !== null && (
+        <AfterStop
+          task={task}
+          logged={afterStop}
+          onClose={() => {
+            startButton.current?.focus();
+            setStopped(task.id, null);
+          }}
+        />
+      )}
+      {showSteps && <TaskSteps task={task} id={stepsId} />}
+      {ask && (
+        <StopQuestion
+          title={ask.title}
+          startedAt={ask.startedAt}
+          open
+          onOpenChange={(o) => !o && setAsk(null)}
+          onAnswer={async (stop) => {
+            const message = await attempt(ask.job, stop);
+            if (message) throw new Error(message);
+          }}
+        />
+      )}
     </li>
   );
 }

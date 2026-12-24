@@ -5,6 +5,8 @@ import { ProjectScreenshots } from "@/components/projects/ProjectScreenshots";
 import { HudPanel } from "@/components/ui/hud-panel";
 import { getDb } from "@/server/db/client";
 import { linkOptions } from "@/server/options";
+import { withDetails } from "@/server/tasks/view";
+import { todayKL } from "@/lib/dates";
 import { getProject, isProjectVisible, yearsLabel } from "@/server/projects/service";
 import { sharedChats } from "@/server/projects/share";
 import { listSnippets } from "@/server/projects/snippets";
@@ -83,7 +85,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       <HudPanel title="Tasks" icon={CheckSquareIcon} tag={tasks.length} index={5}>
         <div className="space-y-3">
           <QuickAdd scheduleToday={false} projectId={p.id} placeholder="Add a task to this project…" />
-          <TaskList tasks={tasks} goals={options.goals} planItems={options.planItems} projects={options.projects} empty="No tasks for this project yet." />
+          <TaskList tasks={withDetails(db, tasks, todayKL())} goals={options.goals} planItems={options.planItems} projects={options.projects} empty="No tasks for this project yet." />
         </div>
       </HudPanel>
       <HudPanel title="Screenshots" icon={ImageIcon} tag={shots.length} index={6}>

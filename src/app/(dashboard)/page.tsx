@@ -2,6 +2,7 @@ import { ChartLineIcon, ChevronRightIcon, ListChecksIcon } from "lucide-react";
 import { getDb } from "@/server/db/client";
 import { dayHistory, dayStats, shownToday } from "@/server/tasks/day";
 import { countOverdue, listUnfinishedBefore } from "@/server/tasks/service";
+import { withDetails } from "@/server/tasks/view";
 import { linkOptions } from "@/server/options";
 import { listGoals } from "@/server/goals/service";
 import { latestBriefing, listRadar } from "@/server/radar/service";
@@ -45,14 +46,14 @@ export default function TodayPage() {
           <HudPanel title="Today's tasks" icon={ListChecksIcon} index={4} className="min-w-0 @xl:col-span-2 @4xl:row-span-3">
             <div className="space-y-4">
               <QuickAdd scheduleToday />
-              <TaskList tasks={shown} goals={goals} planItems={planItems} projects={projects} empty="Nothing planned yet. Add your first task above." />
+              <TaskList tasks={withDetails(db, shown, today)} goals={goals} planItems={planItems} projects={projects} empty="Nothing planned yet. Add your first task above." />
               {earlier.length > 0 && (
                 <details open={earlier.length <= 5} className="hud-details group border-t border-border pt-4">
                   <summary className="mb-3 flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-warning">
                     <ChevronRightIcon aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
                     Unfinished from earlier days · {earlier.length}
                   </summary>
-                  <TaskList tasks={earlier} goals={goals} planItems={planItems} projects={projects} showSchedule />
+                  <TaskList tasks={withDetails(db, earlier, today)} goals={goals} planItems={planItems} projects={projects} showSchedule />
                 </details>
               )}
             </div>

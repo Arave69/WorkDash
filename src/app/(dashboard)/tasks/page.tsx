@@ -5,6 +5,7 @@ import { PillNav } from "@/components/ui/pill-nav";
 import { PageTitle } from "@/components/ui/page-title";
 import { getDb } from "@/server/db/client";
 import { listTasks, type TaskStatus } from "@/server/tasks/service";
+import { withDetails } from "@/server/tasks/view";
 import { linkOptions } from "@/server/options";
 import { QuickAdd } from "@/components/tasks/QuickAdd";
 import { EmailImportDialog } from "@/components/tasks/EmailImportDialog";
@@ -80,7 +81,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
           </p>
         )}
       </div>
-      <TaskList tasks={listTasks(db, { status, range })} goals={goals} planItems={planItems} projects={projects} showSchedule />
+      <TaskList tasks={withDetails(db, listTasks(db, { status, range }), today)} goals={goals} planItems={planItems} projects={projects} showSchedule />
     </div>
   );
 }
