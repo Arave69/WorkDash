@@ -248,6 +248,13 @@ describe("multi-day tasks", () => {
     expect(() => updateTask(db, t.id, { endDate: "2026-12-08" })).toThrow();
     expect(() => updateTask(db, createTask(db, { title: "B" }).id, { endDate: "2026-12-08" })).toThrow();
   });
+  it("refuses an end day more than 731 days after the start", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-07" });
+    const saved = updateTask(db, t.id, { endDate: "2028-12-07" }); // 731 days after
+    expect(saved.endDate).toBe("2028-12-07");
+    expect(() => updateTask(db, t.id, { title: "B", endDate: "2028-12-08" })).toThrow("The end day is too far away");
+    expect(db.select().from(tasks).get()).toEqual(saved);
+  });
   it("sets a duration from today when there is no start day", () => {
     const t = createTask(db, { title: "A" });
     expect(setDuration(db, t.id, 3, false, "2026-12-11")).toMatchObject({ scheduledFor: "2026-12-11", endDate: "2026-12-15", movedCount: 0 });

@@ -69,6 +69,8 @@ function dayColumns(t: Task, patch: TaskPatch): Partial<Task> {
   if (endDate) {
     if (!scheduledFor) throw new Error("An end day needs a start day");
     if (endDate < scheduledFor) throw new Error("The end day is before the start day");
+    // Days are counted one by one, so a mistyped year would slow every page that shows the task.
+    if (endDate > addDays(scheduledFor, 731)) throw new Error("The end day is too far away");
     if (endDate === scheduledFor) endDate = null;
     else if (countDays(scheduledFor, endDate, includeWeekends) === 0) includeWeekends = true;
   }
