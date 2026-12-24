@@ -123,6 +123,17 @@ describe("timer and work log", () => {
     expect(() => startTimer(db, "nope", at(D, "09:30"))).toThrow();
     expect(everything()).toEqual(before);
   });
+  it.each([["discard"], [{ at: at(D, "10:00") }]] as const)("an answer meant for a long timer never touches a newer short one: %j", (stop) => {
+    const [a, b, c] = ["A", "B", "C"].map((title) => createTask(db, { title }));
+    const now = at(D, "13:00");
+    startTimer(db, a.id, at(D, "09:00"));
+    expect(() => startTimer(db, c.id, now)).toThrow(TimerQuestion);
+    // Meanwhile, in another tab:
+    stopTimer(db, a.id, at(D, "12:50"), { at: at(D, "11:00") });
+    startTimer(db, b.id, at(D, "12:50"));
+    expect(startTimer(db, c.id, now, stop).timerStartedAt).toBe(now);
+    expect(listLog(db, b.id).map((l) => l.minutes)).toEqual([10]);
+  });
   describe("with several timers left running from before the one-timer rule", () => {
     // updateTask cannot set the timer, so write the old state directly.
     const running = (title: string, hm: string) => {
