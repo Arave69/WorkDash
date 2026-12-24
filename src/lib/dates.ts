@@ -42,6 +42,11 @@ export function isRealDate(v: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
+/** A real day in 2000 to 2199. Text comparison and day loops break once a year needs five digits. */
+export function isPlanDate(v: string): boolean {
+  return isRealDate(v) && v >= "2000" && v < "2200";
+}
+
 export function isWeekend(day: string): boolean {
   return new Date(`${day}T12:00:00Z`).getUTCDay() % 6 === 0; // 0 = Sunday, 6 = Saturday
 }

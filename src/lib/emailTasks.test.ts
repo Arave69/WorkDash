@@ -30,7 +30,7 @@ describe("parseGeminiTasks", () => {
       { line: "TASK:  | DUE: none", reason: "Missing task title" },
     ]);
   });
-  it.each(["2026-02-30", "Friday", "10/12/2026"])("ignores bad due date %s", (d) =>
+  it.each(["2026-02-30", "9999-12-31", "Friday", "10/12/2026"])("ignores bad due date %s", (d) =>
     expect(parseGeminiTasks(`TASK: A | DUE: ${d}`).tasks[0]).toMatchObject({ dueDate: null, dueIgnored: true }));
   it("treats DUE none as no date, not ignored", () =>
     expect(parseGeminiTasks("TASK: A | DUE: none").tasks[0]).toMatchObject({ dueDate: null, dueIgnored: false }));

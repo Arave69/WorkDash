@@ -40,6 +40,15 @@ describe("extractSuggestions", () => {
     expect(r.invalid).toBe(1);
   });
 
+  it.each([
+    { type: "task.create", payload: { title: "X", scheduledFor: "9999-12-31" } },
+    { type: "task.update", payload: { id: "t1", scheduledFor: "9999-12-31" } },
+  ])("rejects a $type card with a day too far away", (card) => {
+    const r = extractSuggestions(block([card]), "advice");
+    expect(r.items).toEqual([]);
+    expect(r.invalid).toBe(1);
+  });
+
   it("research mode drops non-create types", () => {
     const r = extractSuggestions(block([{ type: "task.update", payload: { id: "t1", priority: 1 } }]), "research");
     expect(r.items).toEqual([]);

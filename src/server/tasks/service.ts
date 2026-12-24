@@ -1,7 +1,7 @@
 import { and, asc, between, eq, gte, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
 import { tasks, type Task } from "@/server/db/schema";
-import { addDays } from "@/lib/dates";
+import { addDays, isPlanDate } from "@/lib/dates";
 import { countDays, endFor, extendSpan, moveSpan } from "@/lib/span";
 import type { z } from "zod";
 import type { emailTasksInput } from "./schemas";
@@ -58,19 +58,28 @@ export function createEmailTasks(db: Db, items: z.output<typeof emailTasksInput>
   );
 }
 
+const MAX_SPAN_MS = 731 * 86_400_000;
+
+function checkDay(day: string): string {
+  if (!isPlanDate(day)) throw new Error("Pick a real day from 2000 to 2199");
+  return day;
+}
+
 /** The day columns after `patch`. A new start day without an end day moves the task and keeps its length. */
 function dayColumns(t: Task, patch: TaskPatch): Partial<Task> {
   const scheduledFor = patch.scheduledFor === undefined ? t.scheduledFor : patch.scheduledFor;
   let endDate = patch.endDate === undefined ? t.endDate : patch.endDate;
   let includeWeekends = patch.includeWeekends ?? t.includeWeekends;
+  if (scheduledFor && scheduledFor !== t.scheduledFor) checkDay(scheduledFor);
   if (patch.endDate === undefined && scheduledFor !== t.scheduledFor) {
     endDate = scheduledFor && moveSpan(t, scheduledFor).endDate;
   }
   if (endDate) {
     if (!scheduledFor) throw new Error("An end day needs a start day");
     if (endDate < scheduledFor) throw new Error("The end day is before the start day");
+    checkDay(scheduledFor);
     // Days are counted one by one, so a mistyped year would slow every page that shows the task.
-    if (endDate > addDays(scheduledFor, 731)) throw new Error("The end day is too far away");
+    if (Date.parse(endDate) - Date.parse(scheduledFor) > MAX_SPAN_MS) throw new Error("The end day is too far away");
     if (endDate === scheduledFor) endDate = null;
     else if (countDays(scheduledFor, endDate, includeWeekends) === 0) includeWeekends = true;
   }
@@ -84,13 +93,14 @@ export function updateTask(db: Db, id: string, patch: TaskPatch): Task {
 
 /** Makes the task `days` counted days long, from its start day or else today. */
 export function setDuration(db: Db, id: string, days: number, includeWeekends: boolean, today: string): Task {
-  const scheduledFor = get(db, id).scheduledFor ?? today;
+  const scheduledFor = checkDay(get(db, id).scheduledFor ?? today);
   return updateTask(db, id, { scheduledFor, endDate: endFor(scheduledFor, days, includeWeekends), includeWeekends });
 }
 
 export function extendTask(db: Db, id: string, days: number, today: string): Task {
   const t = get(db, id);
-  return updateTask(db, id, { scheduledFor: t.scheduledFor ?? today, endDate: extendSpan(t, days, today) });
+  const scheduledFor = checkDay(t.scheduledFor ?? today);
+  return updateTask(db, id, { scheduledFor, endDate: extendSpan(t, days, today) });
 }
 
 export function setTaskStatus(db: Db, id: string, status: TaskStatus, nowMs: number): Task {

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { isRealDate } from "@/lib/dates";
+import { isPlanDate } from "@/lib/dates";
 
 export const idInput = z.string().min(1);
-export const dateInput = z.string().refine(isRealDate, "Use a real date (YYYY-MM-DD)").nullable();
+export const dateInput = z.string().refine(isPlanDate, "Use a real date from 2000 to 2199 (YYYY-MM-DD)").nullable();
 
 export const taskPatchInput = z
   .object({

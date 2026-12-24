@@ -1,4 +1,4 @@
-import { isRealDate } from "./dates";
+import { isPlanDate } from "./dates";
 
 export const MAX_EMAIL_TASKS = 20;
 export const FIELD_MAX = 300;
@@ -25,7 +25,7 @@ const KEYS = ["TASK", "DUE", "PRIORITY", "FROM", "SUBJECT", "ATTACHMENTS"];
 
 function parseDue(v: string): { dueDate: string | null; dueIgnored: boolean } {
   if (v === "" || v.toLowerCase() === "none") return { dueDate: null, dueIgnored: false };
-  if (isRealDate(v)) return { dueDate: v, dueIgnored: false };
+  if (isPlanDate(v)) return { dueDate: v, dueIgnored: false };
   return { dueDate: null, dueIgnored: true };
 }
 

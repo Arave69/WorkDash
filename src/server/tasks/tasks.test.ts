@@ -3,7 +3,7 @@ import { createDb, type Db } from "@/server/db/client";
 import { tasks } from "@/server/db/schema";
 import { createProject } from "@/server/projects/service";
 import { parseQuickAdd } from "./quickAdd";
-import { emailTasksInput, taskPatchInput } from "./schemas";
+import { dateInput, emailTasksInput, taskPatchInput } from "./schemas";
 import {
   completionHistory,
   countOpenToday,
@@ -269,6 +269,17 @@ describe("multi-day tasks", () => {
     const b = createTask(db, { title: "B" });
     expect(extendTask(db, b.id, 1, "2026-12-11")).toMatchObject({ scheduledFor: "2026-12-11", endDate: "2026-12-14" });
   });
+  it("a stored day outside the allowed years can be read and corrected, but not made longer", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "9999-12-31" });
+    expect(updateTask(db, t.id, { title: "B" })).toMatchObject({ title: "B", scheduledFor: "9999-12-31" });
+    expect(() => setDuration(db, t.id, 5, false, "2026-12-07")).toThrow();
+    expect(() => extendTask(db, t.id, 1, "2026-12-07")).toThrow();
+    expect(() => updateTask(db, t.id, { endDate: "9999-12-31" })).toThrow();
+    expect(updateTask(db, t.id, { scheduledFor: "2026-12-07" })).toMatchObject({ scheduledFor: "2026-12-07", endDate: null });
+    expect(() => updateTask(db, t.id, { scheduledFor: "9999-12-31" })).toThrow();
+  });
+  it.each(["1999-12-31", "2200-01-01", "9999-12-31"])("dateInput refuses %s", (d) => expect(dateInput.safeParse(d).success).toBe(false));
+  it.each(["2000-01-01", "2199-12-31"])("dateInput accepts %s", (d) => expect(dateInput.safeParse(d).success).toBe(true));
   it("rejects impossible dates", () => {
     expect(taskPatchInput.safeParse({ scheduledFor: "2026-02-31" }).success).toBe(false);
     expect(taskPatchInput.safeParse({ endDate: "2026-02-31" }).success).toBe(false);
