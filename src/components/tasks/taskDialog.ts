@@ -1,0 +1,61 @@
+import type { TaskView } from "@/server/tasks/view";
+import type { Option } from "./TaskEditDialog";
+
+// Which task dialog is open. Outside the rows: a save can move a row to another list, which would close a dialog inside it.
+type Request = { task: TaskView; opener: HTMLElement | null } & (
+  | { kind: "edit"; goals: Option[]; planItems: Option[]; projects: Option[] }
+  | { kind: "time"; onSaved?: () => void }
+  | { kind: "duration" }
+  | { kind: "day" }
+);
+export type TaskDialog = Request & { seq: number; open: boolean };
+
+let current: TaskDialog | null = null;
+let seq = 0;
+const watchers = new Set<() => void>();
+
+function set(next: TaskDialog) {
+  current = next;
+  watchers.forEach((w) => w());
+}
+export function watchTaskDialog(w: () => void) {
+  watchers.add(w);
+  return () => void watchers.delete(w);
+}
+export const getTaskDialog = () => current;
+export function openTaskDialog(request: Request) {
+  set({ ...request, seq: ++seq, open: true });
+}
+export function closeTaskDialog(which: number) {
+  if (current?.seq === which) set({ ...current, open: false });
+}
+
+/**
+ * Gives focus a home when it has none: the opener, else the task's "…" button, else the page's heading.
+ * Watches for a while, because a save can move or remove the row at a moment the caller cannot know.
+ */
+export function keepFocus(taskId: string, opener?: HTMLElement | null) {
+  const place = () => {
+    if (document.activeElement !== document.body) return;
+    const more = document.querySelector<HTMLElement>(`[data-task-more="${CSS.escape(taskId)}"]`);
+    for (const el of [opener, more, document.querySelector<HTMLElement>("main h1"), document.querySelector("main")]) {
+      if (!el?.isConnected) continue;
+      if (el.matches("h1, main")) el.tabIndex = -1;
+      el.focus();
+      if (document.activeElement === el) return;
+    }
+  };
+  const page = new MutationObserver(place);
+  // The owner's next click or key press ends it.
+  const stop = () => {
+    page.disconnect();
+    clearTimeout(timer);
+    removeEventListener("pointerdown", stop, true);
+    removeEventListener("keydown", stop, true);
+  };
+  const timer = setTimeout(stop, 5000);
+  addEventListener("pointerdown", stop, true);
+  addEventListener("keydown", stop, true);
+  page.observe(document.body, { childList: true, subtree: true });
+  place();
+}

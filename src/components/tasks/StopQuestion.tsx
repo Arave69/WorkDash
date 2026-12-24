@@ -78,7 +78,7 @@ function Question({ title, startedAt, onAnswer }: Pick<Props, "title" | "started
     <>
       <DialogHeader>
         <DialogTitle>When did you stop?</DialogTitle>
-        <DialogDescription className="break-words">
+        <DialogDescription className="wrap-anywhere">
           {title} · started {fmtStart.format(startedAt)}
         </DialogDescription>
       </DialogHeader>

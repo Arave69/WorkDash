@@ -55,7 +55,8 @@ export function EstimateField({ task, onClose }: { task: TaskView; onClose: (ref
             onClose({ estimate: task.estimateMin });
           }
         }}
-        className="inline-block h-6 w-24 text-xs md:text-xs pointer-coarse:h-11"
+        // No taller than the meta line it sits in.
+        className="inline-block h-5 w-24 py-0 md:text-xs pointer-coarse:h-7"
       />
       {error && (
         <span role="alert" className="block text-danger">

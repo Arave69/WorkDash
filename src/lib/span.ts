@@ -1,4 +1,4 @@
-import { addDays, isWeekend, weekRange } from "./dates";
+import { addDays, isPlanDate, isWeekend, weekRange } from "./dates";
 
 export type Span = { scheduledFor: string | null; endDate: string | null; includeWeekends: boolean };
 
@@ -65,4 +65,17 @@ export function spanLabel(s: ReturnType<typeof spanState>): string | null {
   if (s.kind === "day") return `Day ${s.n} of ${s.of}`;
   if (s.kind === "over") return `${s.days} ${s.days === 1 ? "day" : "days"} over`;
   return null;
+}
+
+/** What a form's end day should show once its start day is changed to `start`: the length is kept. */
+export function endAfterMove(s: Span, start: string): string {
+  if (start && start !== s.scheduledFor && isPlanDate(start)) return moveSpan(s, start).endDate ?? "";
+  return start ? (s.endDate ?? "") : "";
+}
+
+/** Why a form's end day cannot be saved with its start day, or null. */
+export function endDayProblem(start: string | null, end: string | null): string | null {
+  if (!end) return null;
+  if (!start) return "An end day needs a start day.";
+  return end < start ? "The end day is before the start day." : null;
 }

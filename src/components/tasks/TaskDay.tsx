@@ -11,6 +11,7 @@ import { nextMonday, nextWorkday } from "@/lib/span";
 import { updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
 import { stepError } from "./TaskSteps";
+import { useHeldClose } from "./useHeldClose";
 
 const weekday = new Intl.DateTimeFormat("en-MY", { timeZone: "UTC", weekday: "long" });
 
@@ -54,20 +55,21 @@ type DialogProps = {
 };
 
 export function PickDayDialog({ task, open, onOpenChange, onCloseAutoFocus }: DialogProps) {
+  const held = useHeldClose(onOpenChange);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="touch-targets" onCloseAutoFocus={onCloseAutoFocus}>
+    <Dialog open={open} onOpenChange={held.onOpenChange}>
+      <DialogContent {...held.contentProps} className="touch-targets" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Pick a day</DialogTitle>
-          <DialogDescription className="break-words">{task.title}</DialogDescription>
+          <DialogDescription className="wrap-anywhere">{task.title}</DialogDescription>
         </DialogHeader>
-        <PickDay task={task} onSaved={() => onOpenChange(false)} />
+        <PickDay task={task} hold={held.hold} onSaved={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function PickDay({ task, onSaved }: { task: TaskView; onSaved: () => void }) {
+function PickDay({ task, hold, onSaved }: { task: TaskView; hold: (save: Promise<string | null>) => Promise<string | null>; onSaved: () => void }) {
   const [day, setDay] = useState(task.scheduledFor ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,7 +79,7 @@ function PickDay({ task, onSaved }: { task: TaskView; onSaved: () => void }) {
     if (busy) return;
     if (!isPlanDate(day)) return setError("Pick a real day from 2000 to 2199.");
     setBusy(true);
-    const message = await stepError(updateTaskAction(task.id, { scheduledFor: day }).then(() => null));
+    const message = await hold(stepError(updateTaskAction(task.id, { scheduledFor: day }).then(() => null)));
     setBusy(false);
     if (message === null) onSaved();
     else setError(message);

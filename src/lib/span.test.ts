@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countDays, endFor, extendSpan, moveSpan, nextMonday, nextWorkday, spanState, spanLabel } from "./span";
+import { countDays, endAfterMove, endDayProblem, endFor, extendSpan, moveSpan, nextMonday, nextWorkday, spanState, spanLabel } from "./span";
 
 // 2026-12-07 is a Monday
 it("counts working days", () => {
@@ -45,4 +45,19 @@ describe("spanLabel", () => {
     expect(spanLabel({ kind: "over", days: 2 })).toBe("2 days over");
   });
   it("says nothing otherwise", () => expect(spanLabel({ kind: "single" })).toBeNull());
+});
+
+it("says why an end day cannot be saved", () => {
+  expect(endDayProblem(null, "2026-12-09")).toBe("An end day needs a start day.");
+  expect(endDayProblem("2026-12-09", "2026-12-08")).toBe("The end day is before the start day.");
+  expect(endDayProblem("2026-12-09", "2026-12-09")).toBeNull();
+  expect(endDayProblem(null, null)).toBeNull();
+});
+
+it("shows the end day a new start day will give", () => {
+  const s = { scheduledFor: "2026-12-07", endDate: "2026-12-09", includeWeekends: false };
+  expect(endAfterMove(s, "2026-12-10")).toBe("2026-12-14");
+  expect(endAfterMove(s, "2026-12-07")).toBe("2026-12-09");
+  expect(endAfterMove(s, "")).toBe("");
+  expect(endAfterMove({ ...s, endDate: null }, "2026-12-10")).toBe("");
 });

@@ -139,7 +139,8 @@ export async function deleteLogAction(logId: string) {
 
 export async function listLogAction(taskId: string) {
   await requireSession();
-  return log.listLog(getDb(), id.parse(taskId));
+  const [db, task] = [getDb(), id.parse(taskId)];
+  return { rows: log.listLog(db, task), earlier: svc.earlierMinutes(db, task) };
 }
 
 /** Returns an error message, or null on success. */

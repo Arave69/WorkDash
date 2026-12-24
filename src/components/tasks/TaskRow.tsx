@@ -17,14 +17,14 @@ import { progressOf } from "@/lib/progress";
 import { spanLabel, spanState } from "@/lib/span";
 import { needsStopAnswer, type StopChoice } from "@/lib/timer";
 import { AfterStop, clearAfterStop, showAfterStop, useAfterStop } from "./AfterStop";
-import { DurationDialog, ExtendItems } from "./DurationDialog";
+import { ExtendItems } from "./DurationDialog";
 import { EstimateField } from "./EstimateField";
 import { StopQuestion } from "./StopQuestion";
-import { DayButton, DayItems, PickDayDialog } from "./TaskDay";
-import { TaskEditDialog, type Option } from "./TaskEditDialog";
+import { DayButton, DayItems } from "./TaskDay";
+import { keepFocus, openTaskDialog } from "./taskDialog";
+import type { Option } from "./TaskEditDialog";
 import { TaskProgress } from "./TaskProgress";
 import { stepError, TaskSteps } from "./TaskSteps";
-import { TimeLogDialog } from "./TimeLogDialog";
 
 export const PRIORITY = { 1: "High", 2: "Med", 3: "Low" } as const;
 
@@ -41,13 +41,12 @@ function Elapsed({ since }: { since: number }) {
 const rowCls = "rounded-md border border-border bg-surface px-3 py-2 backdrop-blur-md";
 
 /** A value on the row that can be clicked to change it. */
-const valueCls = "cursor-pointer rounded-sm underline decoration-dotted underline-offset-2 outline-none hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/50";
+const valueCls = "cursor-pointer rounded-sm underline decoration-dotted underline-offset-2 outline-none hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-7 pointer-coarse:leading-7";
 
 /** A timer action, and what to do once it has worked. */
 type Job = { run: (stop?: StopChoice) => Promise<TimerResult>; then?: (logged: number, stop?: StopChoice) => void };
 
 export function TaskRow({ task, goals, planItems, projects, showSchedule }: { task: TaskView; goals: Option[]; planItems: Option[]; projects: Option[]; showSchedule?: boolean }) {
-  const [dialog, setDialog] = useState<"edit" | "time" | "duration" | "day" | null>(null);
   const [estimating, setEstimating] = useState(false);
   const [ask, setAsk] = useState<{ title: string; startedAt: number; answer: (stop: StopChoice) => Promise<string | null> } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,31 +57,19 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
   const moreButton = useRef<HTMLButtonElement>(null);
   const deleteAnswer = useRef<StopChoice>(undefined);
   const stepsId = useId();
-  const opener = useRef<HTMLElement | null>(null);
+  const wantsEstimate = useRef(false);
   const dayButton = useRef<HTMLButtonElement>(null);
   const estimateButton = useRef<HTMLButtonElement>(null);
 
-  /** `from` is the control that opened the dialog. A menu item is gone by the time it closes, so it passes none. */
-  function openDialog(which: NonNullable<typeof dialog>, from: HTMLElement | null = null) {
-    opener.current = from;
-    setDialog(which);
-  }
-  const dialogProps = (which: NonNullable<typeof dialog>) => ({
-    task,
-    open: dialog === which,
-    onOpenChange: (o: boolean) => !o && setDialog(null),
-    onCloseAutoFocus: (e: Event) => {
-      e.preventDefault();
-      (opener.current?.isConnected ? opener.current : moreButton.current)?.focus();
-    },
-  });
+  /** A menu item is gone by the time a dialog closes, so from a menu focus goes back to the "…" button. */
+  const openDialog = (kind: "time" | "duration" | "day", opener: HTMLElement | null = moreButton.current) => openTaskDialog({ kind, task, opener });
 
   /** A change to the day or duration made straight from a menu. */
   async function change(action: Promise<void>) {
     setError(null);
     setError(await stepError(action.then(() => null)));
     // The control that was used can be gone once the row shows the change.
-    setTimeout(() => document.activeElement === document.body && moreButton.current?.focus());
+    keepFocus(task.id);
   }
   const move = (scheduledFor: string | null) => void change(updateTaskAction(task.id, { scheduledFor }));
 
@@ -180,7 +167,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
         />
         <div className="min-w-0 flex-1">
           <p className={cn("text-sm break-words sm:truncate", done && "text-text-muted line-through")}>{task.title}</p>
-          <p className="touch-targets text-xs text-text-muted">
+          <p className="text-xs text-text-muted pointer-coarse:leading-7">
             {task.priority === 1 ? <span className="hud-pill text-brand shadow-glow">High</span> : PRIORITY[task.priority as 2 | 3]}
             {(estimating || task.estimateMin != null) && " · "}
             {estimating ? (
@@ -263,12 +250,21 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
           {/* Not modal: the Edit item opens a dialog, and a modal menu would leave the page inert. */}
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button ref={moreButton} autoFocus={removal.restored} size="icon-sm" variant="ghost" aria-label={`More actions for "${task.title}"`}>
+              <Button ref={moreButton} data-task-more={task.id} autoFocus={removal.restored} size="icon-sm" variant="ghost" aria-label={`More actions for "${task.title}"`}>
                 <EllipsisIcon />
               </Button>
             </DropdownMenuTrigger>
-            {/* The estimate field takes focus itself, so the menu must not pull it back. */}
-            <DropdownMenuContent align="end" className="w-auto" onCloseAutoFocus={(e) => estimating && e.preventDefault()}>
+            <DropdownMenuContent
+              align="end"
+              className="w-auto"
+              // The estimate field opens only now: a closing menu can still take focus, which would close the field.
+              onCloseAutoFocus={(e) => {
+                if (!wantsEstimate.current) return;
+                wantsEstimate.current = false;
+                e.preventDefault();
+                setEstimating(true);
+              }}
+            >
               {!done && (
                 <>
                   <DropdownMenuLabel>Day</DropdownMenuLabel>
@@ -279,9 +275,9 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
                   <DropdownMenuSeparator />
                 </>
               )}
-              {task.estimateMin == null && <DropdownMenuItem onSelect={() => setEstimating(true)}>Add estimate</DropdownMenuItem>}
-              {task.totalMin === 0 && <DropdownMenuItem onSelect={() => openDialog("time")}>Time…</DropdownMenuItem>}
-              <DropdownMenuItem onSelect={() => openDialog("edit")}>Edit…</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => (wantsEstimate.current = !estimating)}>{task.estimateMin == null ? "Add estimate" : "Change estimate"}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openDialog("time")}>Time…</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openTaskDialog({ kind: "edit", task, goals, planItems, projects, opener: moreButton.current })}>Edit…</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
@@ -291,10 +287,6 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <TaskEditDialog {...dialogProps("edit")} goals={goals} planItems={planItems} projects={projects} />
-          <TimeLogDialog {...dialogProps("time")} />
-          <DurationDialog {...dialogProps("duration")} />
-          <PickDayDialog {...dialogProps("day")} />
         </div>
       </div>
       {error && (

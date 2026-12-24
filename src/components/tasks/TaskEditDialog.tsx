@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { changedFields, withCurrent } from "@/lib/changed";
+import { endAfterMove, endDayProblem } from "@/lib/span";
 import type { Task } from "@/server/db/schema";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { updateTaskAction } from "@/server/tasks/actions";
+import { stepError } from "./TaskSteps";
+import { useHeldClose } from "./useHeldClose";
 
 export type Option = { id: string; title: string };
 
@@ -29,13 +32,14 @@ export function TaskEditDialog({
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus: (e: Event) => void;
 }) {
+  const held = useHeldClose(onOpenChange);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto" onCloseAutoFocus={onCloseAutoFocus}>
+    <Dialog open={open} onOpenChange={held.onOpenChange}>
+      <DialogContent {...held.contentProps} className="touch-targets max-h-[85dvh] overflow-y-auto" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Edit task</DialogTitle>
         </DialogHeader>
-        <EditForm {...form} onSaved={() => onOpenChange(false)} />
+        <EditForm {...form} hold={held.hold} onSaved={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
@@ -43,11 +47,21 @@ export function TaskEditDialog({
 
 type FormProps = { task: Task; goals: Option[]; planItems: Option[]; projects: Option[] };
 
-function EditForm({ task, goals, planItems, projects, onSaved }: FormProps & { onSaved: () => void }) {
+function EditForm({
+  task,
+  goals,
+  planItems,
+  projects,
+  hold,
+  onSaved,
+}: FormProps & { hold: (save: Promise<string | null>) => Promise<string | null>; onSaved: () => void }) {
   // The task as it was when the form opened: only what the owner changed from this is sent.
   const [before] = useState(task);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [startDay, setStartDay] = useState(before.scheduledFor ?? "");
+  const [endDay, setEndDay] = useState(before.endDate ?? "");
+  const endTouched = useRef(false);
 
   // onSubmit, not action: a form action resets the fields, losing typed values on a failed save.
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -67,13 +81,12 @@ function EditForm({ task, goals, planItems, projects, onSaved }: FormProps & { o
       planItemId: str(form.get("planItemId")),
       projectId: str(form.get("projectId")),
     });
+    const problem = endDayProblem(str(form.get("scheduledFor")), str(form.get("endDate")));
+    if (problem) return setError(problem);
     start(async () => {
-      try {
-        await updateTaskAction(before.id, patch);
-        onSaved();
-      } catch {
-        setError("Check the fields: title is required, minutes must be whole numbers, and the end day cannot be before the start day.");
-      }
+      const message = await hold(stepError(updateTaskAction(before.id, patch).then(() => null)));
+      if (message === null) onSaved();
+      else setError(message);
     });
   }
 
@@ -97,10 +110,27 @@ function EditForm({ task, goals, planItems, projects, onSaved }: FormProps & { o
           <Input type="number" name="estimateMin" min={1} max={6000} defaultValue={before.estimateMin ?? ""} />
         </Field>
         <Field label="Scheduled for">
-          <Input type="date" name="scheduledFor" defaultValue={before.scheduledFor ?? ""} />
+          <Input
+            type="date"
+            name="scheduledFor"
+            value={startDay}
+            onChange={(e) => {
+              setStartDay(e.target.value);
+              // The server keeps the length when the start day moves, so the form shows the same.
+              if (!endTouched.current) setEndDay(endAfterMove(before, e.target.value));
+            }}
+          />
         </Field>
         <Field label="End day">
-          <Input type="date" name="endDate" defaultValue={before.endDate ?? ""} />
+          <Input
+            type="date"
+            name="endDate"
+            value={endDay}
+            onChange={(e) => {
+              endTouched.current = true;
+              setEndDay(e.target.value);
+            }}
+          />
         </Field>
         <Field label="Due date">
           <Input type="date" name="dueDate" defaultValue={before.dueDate ?? ""} />

@@ -108,7 +108,7 @@ export function TaskSteps({ task, id }: { task: TaskView; id: string }) {
           );
         })}
       </ul>
-      <form onSubmit={add}>
+      <form onSubmit={add} className="touch-targets">
         <Input ref={addField} aria-label={`Add a step to "${task.title}"`} placeholder="Add step…" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
       </form>
       {error && (

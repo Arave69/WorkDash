@@ -7,10 +7,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { todayKL } from "@/lib/dates";
+import { endDayProblem } from "@/lib/span";
 import { setDurationAction, updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
 import { stepError } from "./TaskSteps";
+import { useHeldClose } from "./useHeldClose";
 
 const week = (weekends: boolean) => (weekends ? 7 : 5);
 
@@ -34,30 +35,31 @@ type Props = {
 };
 
 export function DurationDialog({ task, open, onOpenChange, onCloseAutoFocus }: Props) {
+  const held = useHeldClose(onOpenChange);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="touch-targets" onCloseAutoFocus={onCloseAutoFocus}>
+    <Dialog open={open} onOpenChange={held.onOpenChange}>
+      <DialogContent {...held.contentProps} className="touch-targets" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Duration</DialogTitle>
-          <DialogDescription className="break-words">{task.title}</DialogDescription>
+          <DialogDescription className="wrap-anywhere">{task.title}</DialogDescription>
         </DialogHeader>
-        <Choices task={task} onSaved={() => onOpenChange(false)} />
+        <Choices task={task} hold={held.hold} onSaved={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function Choices({ task, onSaved }: { task: TaskView; onSaved: () => void }) {
+function Choices({ task, hold, onSaved }: { task: TaskView; hold: (save: Promise<string | null>) => Promise<string | null>; onSaved: () => void }) {
   const [weekends, setWeekends] = useState(task.includeWeekends);
   const [end, setEnd] = useState(task.endDate ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function save(action: () => Promise<void>, refused: string) {
+  async function save(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
     setError(null);
-    const message = await stepError(action().then(() => null, () => refused));
+    const message = await hold(stepError(action().then(() => null)));
     setBusy(false);
     if (message === null) onSaved();
     else setError(message);
@@ -65,12 +67,9 @@ function Choices({ task, onSaved }: { task: TaskView; onSaved: () => void }) {
 
   function saveEnd(e: React.FormEvent) {
     e.preventDefault();
-    if (!end) return setError("Pick an end day.");
-    void save(
-      // A task with no day yet starts today.
-      () => updateTaskAction(task.id, { endDate: end, includeWeekends: weekends, ...(!task.scheduledFor && { scheduledFor: todayKL() }) }),
-      "That didn't save. The end day cannot be before the start day.",
-    );
+    const problem = end ? endDayProblem(task.scheduledFor, end) : "Pick an end day.";
+    if (problem) return setError(problem);
+    void save(() => updateTaskAction(task.id, { endDate: end, includeWeekends: weekends }));
   }
 
   return (
@@ -81,7 +80,7 @@ function Choices({ task, onSaved }: { task: TaskView; onSaved: () => void }) {
           { label: "3 days", days: 3 },
           { label: "1 week", days: week(weekends) },
         ].map((c) => (
-          <Button key={c.label} type="button" variant="secondary" className="flex-1" onClick={() => void save(() => setDurationAction(task.id, c.days, weekends), "That didn't save. Try again.")}>
+          <Button key={c.label} type="button" variant="secondary" className="flex-1" onClick={() => void save(() => setDurationAction(task.id, c.days, weekends))}>
             {c.label}
           </Button>
         ))}
@@ -93,7 +92,7 @@ function Choices({ task, onSaved }: { task: TaskView; onSaved: () => void }) {
       <form noValidate onSubmit={saveEnd} className="flex items-end gap-2">
         <Label className="grid flex-1 gap-1 text-xs text-text-muted">
           End day
-          <Input type="date" min={task.scheduledFor ?? todayKL()} value={end} onChange={(e) => setEnd(e.target.value)} />
+          <Input type="date" min={task.scheduledFor ?? undefined} value={end} onChange={(e) => setEnd(e.target.value)} />
         </Label>
         <Button type="submit">Save</Button>
       </form>

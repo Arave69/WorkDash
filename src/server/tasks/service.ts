@@ -37,6 +37,11 @@ function save(db: Db, id: string, values: Partial<Task>): Task {
   return db.update(tasks).set(values).where(eq(tasks.id, id)).returning().get();
 }
 
+/** Time recorded before log entries had days. */
+export function earlierMinutes(db: Db, id: string): number {
+  return get(db, id).actualMin;
+}
+
 export function createTask(db: Db, input: NewTaskInput): Task {
   return db
     .insert(tasks)

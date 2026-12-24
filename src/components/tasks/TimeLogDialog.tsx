@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,23 +10,27 @@ import type { WorkLog } from "@/server/db/schema";
 import { addLogAction, deleteLogAction, listLogAction, updateLogAction, updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
 import { stepError } from "./TaskSteps";
+import { useHeldClose } from "./useHeldClose";
 
 type Props = {
   task: TaskView;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus: (e: Event) => void;
+  /** Called after each change that was saved. */
+  onSaved?: () => void;
 };
 
-export function TimeLogDialog({ task, open, onOpenChange, onCloseAutoFocus }: Props) {
+export function TimeLogDialog({ task, open, onOpenChange, onCloseAutoFocus, onSaved }: Props) {
+  const held = useHeldClose(onOpenChange);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="touch-targets max-h-[85dvh] overflow-y-auto" onCloseAutoFocus={onCloseAutoFocus}>
+    <Dialog open={open} onOpenChange={held.onOpenChange}>
+      <DialogContent {...held.contentProps} className="touch-targets max-h-[85dvh] overflow-y-auto" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Time</DialogTitle>
-          <DialogDescription className="break-words">{task.title}</DialogDescription>
+          <DialogDescription className="wrap-anywhere">{task.title}</DialogDescription>
         </DialogHeader>
-        <Log task={task} />
+        <Log task={task} hold={held.hold} onSaved={onSaved} />
       </DialogContent>
     </Dialog>
   );
@@ -34,24 +38,36 @@ export function TimeLogDialog({ task, open, onOpenChange, onCloseAutoFocus }: Pr
 
 const LOAD_ERROR = "The log didn't load. Close this and try again.";
 
-function Log({ task }: { task: TaskView }) {
-  const [rows, setRows] = useState<WorkLog[] | null>(null);
-  const [earlier, setEarlier] = useState(task.actualMin);
+function Log({ task, hold, onSaved }: { task: TaskView; hold: (save: Promise<string | null>) => Promise<string | null>; onSaved?: () => void }) {
+  const [log, setLog] = useState<Awaited<ReturnType<typeof listLogAction>> | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const addMinutes = useRef<HTMLInputElement>(null);
 
-  const load = () =>
-    listLogAction(task.id).then(
-      (list) => {
-        setRows(list);
-        setLoadError(null);
-      },
-      () => setLoadError(LOAD_ERROR),
-    );
+  const load = useCallback(
+    () =>
+      listLogAction(task.id).then(
+        (loaded) => {
+          setLog(loaded);
+          setLoadError(null);
+        },
+        () => setLoadError(LOAD_ERROR),
+      ),
+    [task.id],
+  );
 
   useEffect(() => {
-    void listLogAction(task.id).then(setRows, () => setLoadError(LOAD_ERROR));
-  }, [task.id]);
+    void load();
+  }, [load]);
+
+  /** Every change goes through here: it holds the dialog open, then shows the new state. */
+  async function change(save: Promise<string | null>) {
+    const message = await hold(save);
+    if (message === null) {
+      onSaved?.();
+      await load();
+    }
+    return message;
+  }
 
   return (
     <div className="space-y-3">
@@ -60,46 +76,32 @@ function Log({ task }: { task: TaskView }) {
           {loadError}
         </p>
       )}
-      {!rows && !loadError && <p className="text-xs text-text-muted">Loading…</p>}
+      {!log && !loadError && <p className="text-xs text-text-muted">Loading…</p>}
       <ul aria-label="Time entries" className="space-y-2">
-        {rows?.map((r) => (
+        {log?.rows.map((r) => (
           <Entry
             key={r.id}
             row={r}
-            onSave={async (day, minutes) => {
-              const message = await stepError(updateLogAction(r.id, { day, minutes }));
-              if (message === null) await load();
-              return message;
-            }}
+            onSave={(day, minutes) => change(stepError(updateLogAction(r.id, { day, minutes })))}
             onDelete={async () => {
-              const message = await stepError(deleteLogAction(r.id).then(() => null));
-              if (message === null) {
-                addMinutes.current?.focus();
-                await load();
-              }
+              const message = await change(stepError(deleteLogAction(r.id).then(() => null)));
+              if (message === null) addMinutes.current?.focus();
               return message;
             }}
           />
         ))}
-        {earlier > 0 && (
+        {!!log?.earlier && (
           <Earlier
-            minutes={earlier}
-            onSave={async (minutes) => {
-              const message = await stepError(updateTaskAction(task.id, { actualMin: minutes }).then(() => null));
-              if (message === null) setEarlier(minutes);
-              return message;
+            minutes={log.earlier}
+            onSave={(text) => {
+              const minutes = Number(text);
+              const whole = text !== "" && Number.isInteger(minutes) && minutes >= 0 && minutes <= 100_000;
+              return change(whole ? stepError(updateTaskAction(task.id, { actualMin: minutes }).then(() => null)) : Promise.resolve("Enter whole minutes, 0 or more."));
             }}
           />
         )}
       </ul>
-      <AddTime
-        minutesRef={addMinutes}
-        onAdd={async (day, minutes) => {
-          const message = await stepError(addLogAction(task.id, { day, minutes }));
-          if (message === null) await load();
-          return message;
-        }}
-      />
+      <AddTime minutesRef={addMinutes} onAdd={(day, minutes) => change(stepError(addLogAction(task.id, { day, minutes })))} />
     </div>
   );
 }
@@ -129,6 +131,13 @@ function Entry({ row, onSave, onDelete }: { row: WorkLog; onSave: (day: string, 
     else setError(null);
   }
 
+  function cancel(e: React.KeyboardEvent) {
+    if (e.key !== "Escape") return;
+    setDay(row.day);
+    setMinutes(String(row.minutes));
+    setError(null);
+  }
+
   return (
     <li>
       <form
@@ -138,6 +147,7 @@ function Entry({ row, onSave, onDelete }: { row: WorkLog; onSave: (day: string, 
           void save();
         }}
         onBlur={onLeave(() => void save())}
+        onKeyDown={cancel}
         className="flex flex-wrap items-center gap-2"
       >
         <Input type="date" aria-label={`Day of the ${row.minutes} minute entry`} max={todayKL()} value={day} onChange={(e) => setDay(e.target.value)} className="flex-1" />
@@ -154,15 +164,19 @@ function Entry({ row, onSave, onDelete }: { row: WorkLog; onSave: (day: string, 
 }
 
 /** Time recorded before entries had days: one total, edited as a whole. */
-function Earlier({ minutes: saved, onSave }: { minutes: number; onSave: (minutes: number) => Promise<string | null> }) {
+function Earlier({ minutes: saved, onSave }: { minutes: number; onSave: (minutes: string) => Promise<string | null> }) {
   const [minutes, setMinutes] = useState(String(saved));
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
-    const value = Number(minutes);
-    if (minutes === String(saved)) setError(null);
-    else if (minutes === "" || !Number.isInteger(value) || value < 0 || value > 100_000) setError("Enter whole minutes, 0 or more.");
-    else setError(await onSave(value));
+    if (minutes !== String(saved)) setError(await onSave(minutes));
+    else setError(null);
+  }
+
+  function cancel(e: React.KeyboardEvent) {
+    if (e.key !== "Escape") return;
+    setMinutes(String(saved));
+    setError(null);
   }
 
   return (
@@ -174,6 +188,7 @@ function Earlier({ minutes: saved, onSave }: { minutes: number; onSave: (minutes
           void save();
         }}
         onBlur={onLeave(() => void save())}
+        onKeyDown={cancel}
         className="flex flex-wrap items-center gap-2"
       >
         <span className="flex-1 text-xs text-text-muted">Earlier time</span>

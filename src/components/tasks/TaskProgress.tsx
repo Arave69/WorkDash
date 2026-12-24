@@ -8,7 +8,7 @@ export function TaskProgress({ task, timeCls, onTime }: { task: TaskView; timeCl
   if (p.kind === "none") return null;
   const over = p.kind === "time" && p.overMin > 0;
   return (
-    <div className="touch-targets mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
       {p.kind === "time" ? (
         <span aria-hidden="true" className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
           <span className={cn("block h-full", over ? "bg-warning" : "bg-brand")} style={{ width: `${p.pct}%` }} />

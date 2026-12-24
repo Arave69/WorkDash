@@ -74,23 +74,25 @@ describe("log actions", () => {
   it("add, change, list and delete", async () => {
     const t = createTask(db, { title: "A" });
     expect(await addLogAction(t.id, { day: todayKL(), minutes: 1440 })).toBeNull();
-    const [row] = await listLogAction(t.id);
+    const [row] = (await listLogAction(t.id)).rows;
     expect(await updateLogAction(row.id, { minutes: 1 })).toBeNull();
-    expect(await listLogAction(t.id)).toMatchObject([{ day: todayKL(), minutes: 1 }]);
+    expect((await listLogAction(t.id)).rows).toMatchObject([{ day: todayKL(), minutes: 1 }]);
     await deleteLogAction(row.id);
-    expect(await listLogAction(t.id)).toEqual([]);
+    expect((await listLogAction(t.id)).rows).toEqual([]);
+    db.update(tasks).set({ actualMin: 40 }).run();
+    expect((await listLogAction(t.id)).earlier).toBe(40);
   });
   it("refuse a future or impossible day, and minutes outside 1 to 1440", async () => {
     const t = createTask(db, { title: "A" });
     const good = { day: todayKL(), minutes: 10 };
     await addLogAction(t.id, good);
-    const [row] = await listLogAction(t.id);
+    const [row] = (await listLogAction(t.id)).rows;
     for (const bad of [{ day: addDays(todayKL(), 1) }, { day: "2026-02-31" }, { minutes: 0 }, { minutes: 1441 }, { minutes: 1.5 }]) {
       expect(await addLogAction(t.id, { ...good, ...bad })).toEqual(expect.any(String));
       expect(await updateLogAction(row.id, bad)).toEqual(expect.any(String));
     }
     expect(await updateLogAction(row.id, {})).toEqual(expect.any(String));
-    expect(await listLogAction(t.id)).toEqual([row]);
+    expect((await listLogAction(t.id)).rows).toEqual([row]);
   });
 });
 
