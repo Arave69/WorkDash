@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signSession } from "@/server/auth/session";
 import { createDb } from "@/server/db/client";
-import { tasks, workLog } from "@/server/db/schema";
+import { taskSteps, tasks, workLog } from "@/server/db/schema";
 import { addDays, todayKL } from "@/lib/dates";
 import { createTask, listTasks, startTimer } from "./service";
 
@@ -15,7 +15,7 @@ const db = createDb(":memory:");
 vi.mock("@/server/db/client", async (orig) => ({ ...(await orig<object>()), getDb: () => db }));
 
 const actions = await import("@/server/tasks/actions");
-const { addLogAction, deleteLogAction, deleteTaskAction, listLogAction, setTaskStatusAction, startTimerAction, stopTimerAction, updateLogAction } = actions;
+const { addLogAction, addStepAction, deleteLogAction, deleteStepAction, deleteTaskAction, moveStepAction, renameStepAction, setStepDoneAction, listLogAction, setTaskStatusAction, startTimerAction, stopTimerAction, updateLogAction } = actions;
 
 const HOUR = 60 * 60_000;
 // Noon, so that a few minutes earlier is still the same Kuala Lumpur day.
@@ -91,5 +91,29 @@ describe("log actions", () => {
     }
     expect(await updateLogAction(row.id, {})).toEqual(expect.any(String));
     expect(await listLogAction(t.id)).toEqual([row]);
+  });
+});
+
+describe("step actions", () => {
+  beforeEach(login);
+  const all = () => db.select().from(taskSteps).all();
+
+  it("add, rename, finish, move and delete", async () => {
+    const t = createTask(db, { title: "A" });
+    expect(await addStepAction(t.id, "  one  ", true)).toBeNull();
+    expect(all()).toMatchObject([{ text: "one", doneAt: NOON }]);
+    const [{ id }] = all();
+    expect(await renameStepAction(id, " two ")).toBeNull();
+    expect(await setStepDoneAction(id, false)).toBeNull();
+    expect(await moveStepAction(id, "up")).toBeNull();
+    expect(all()).toMatchObject([{ text: "two", doneAt: null }]);
+    expect(await deleteStepAction(id)).toBeNull();
+    expect(all()).toEqual([]);
+  });
+  it("return an error message for text outside 1 to 200 characters or a refused change", async () => {
+    const t = createTask(db, { title: "A" });
+    for (const bad of ["   ", "x".repeat(201)]) expect(await addStepAction(t.id, bad, false)).toEqual(expect.any(String));
+    expect(await renameStepAction("x", "a")).toBe("Step x not found");
+    expect(all()).toEqual([]);
   });
 });

@@ -30,6 +30,9 @@ export const logInput = z.object({
 
 export const logPatchInput = logInput.partial().refine((p) => p.day !== undefined || p.minutes !== undefined, "Nothing to change");
 
+const stepLength = "Enter a step of 1 to 200 characters";
+export const stepText = z.string().trim().min(1, stepLength).max(200, stepLength);
+
 export const stopInput = z.object({ startedAt: z.number().int(), at: z.number().int().nullable() }).optional();
 
 export const emailTasksInput = z

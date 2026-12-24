@@ -9,7 +9,8 @@ import type { StopChoice } from "@/lib/timer";
 import * as log from "./log";
 import { parseQuickAdd } from "./quickAdd";
 import * as svc from "./service";
-import { emailTasksInput, idInput as id, logInput, logPatchInput, stopInput, taskPatchInput } from "./schemas";
+import * as steps from "./steps";
+import { emailTasksInput, idInput as id, logInput, logPatchInput, stepText, stopInput, taskPatchInput } from "./schemas";
 
 function refresh() {
   revalidatePath("/");
@@ -139,4 +140,49 @@ export async function deleteLogAction(logId: string) {
 export async function listLogAction(taskId: string) {
   await requireSession();
   return log.listLog(getDb(), id.parse(taskId));
+}
+
+/** Returns an error message, or null on success. */
+function stepResult(change: (db: Db) => unknown): string | null {
+  try {
+    change(getDb());
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+  refresh();
+  return null;
+}
+
+export async function addStepAction(taskId: string, text: string, done: boolean): Promise<string | null> {
+  await requireSession();
+  const parsed = stepText.safeParse(text);
+  if (!parsed.success) return parsed.error.issues[0].message;
+  const [task, finished] = [id.parse(taskId), z.boolean().parse(done)];
+  return stepResult((db) => steps.addStep(db, task, parsed.data, finished ? Date.now() : null));
+}
+
+export async function renameStepAction(stepId: string, text: string): Promise<string | null> {
+  await requireSession();
+  const parsed = stepText.safeParse(text);
+  if (!parsed.success) return parsed.error.issues[0].message;
+  const step = id.parse(stepId);
+  return stepResult((db) => steps.renameStep(db, step, parsed.data));
+}
+
+export async function setStepDoneAction(stepId: string, done: boolean): Promise<string | null> {
+  await requireSession();
+  const [step, finished] = [id.parse(stepId), z.boolean().parse(done)];
+  return stepResult((db) => steps.setStepDone(db, step, finished, Date.now()));
+}
+
+export async function moveStepAction(stepId: string, dir: "up" | "down"): Promise<string | null> {
+  await requireSession();
+  const [step, to] = [id.parse(stepId), z.enum(["up", "down"]).parse(dir)];
+  return stepResult((db) => steps.moveStep(db, step, to));
+}
+
+export async function deleteStepAction(stepId: string): Promise<string | null> {
+  await requireSession();
+  const step = id.parse(stepId);
+  return stepResult((db) => steps.deleteStep(db, step));
 }
