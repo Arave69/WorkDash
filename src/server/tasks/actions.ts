@@ -9,7 +9,7 @@ import type { StopChoice } from "@/lib/timer";
 import * as log from "./log";
 import { parseQuickAdd } from "./quickAdd";
 import * as svc from "./service";
-import { emailTasksInput, idInput as id, logInput, stopInput, taskPatchInput } from "./schemas";
+import { emailTasksInput, idInput as id, logInput, logPatchInput, stopInput, taskPatchInput } from "./schemas";
 
 function refresh() {
   revalidatePath("/");
@@ -121,9 +121,9 @@ export async function addLogAction(taskId: string, input: z.input<typeof logInpu
 }
 
 /** Returns an error message, or null on success. */
-export async function updateLogAction(logId: string, patch: Partial<z.input<typeof logInput>>): Promise<string | null> {
+export async function updateLogAction(logId: string, patch: z.input<typeof logPatchInput>): Promise<string | null> {
   await requireSession();
-  const parsed = logInput.partial().safeParse(patch);
+  const parsed = logPatchInput.safeParse(patch);
   if (!parsed.success) return parsed.error.issues[0].message;
   log.updateLog(getDb(), id.parse(logId), parsed.data);
   refresh();

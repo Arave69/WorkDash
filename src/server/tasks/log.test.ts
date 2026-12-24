@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createDb, type Db } from "@/server/db/client";
 import { tasks, workLog } from "@/server/db/schema";
+import type { StopChoice } from "@/lib/timer";
 import { createProject } from "@/server/projects/service";
 import { TimerQuestion, addLog, deleteLog, listLog, loggedByTask, splitByDay, stopAndLog, updateLog } from "./log";
 import { createTask, deleteTask, listTasks, setTaskStatus, startTimer, stopTimer, updateTask } from "./service";
@@ -14,6 +15,8 @@ beforeEach(() => {
   db = createDb(":memory:");
 });
 const task = (id: string) => listTasks(db).find((t) => t.id === id)!;
+/** Answers to a question about a timer started at 09:00, sent after that timer was stopped. */
+const LATE: StopChoice[] = [{ startedAt: at(D, "09:00"), at: null }, { startedAt: at(D, "09:00"), at: at(D, "10:00") }];
 const everything = () => ({ tasks: listTasks(db), log: db.select().from(workLog).all() });
 
 describe("timer and work log", () => {
@@ -34,7 +37,7 @@ describe("timer and work log", () => {
     const t = createTask(db, { title: "A" });
     startTimer(db, t.id, at(D, "23:30"));
     const end = at("2026-12-08", "00:45");
-    stopTimer(db, t.id, end, { at: end });
+    stopTimer(db, t.id, end, { startedAt: at(D, "23:30"), at: end });
     expect(listLog(db, t.id).map((l) => [l.day, l.minutes])).toEqual([["2026-12-08", 45], [D, 30]]);
   });
   it("logs nothing under a minute", () => {
@@ -67,16 +70,16 @@ describe("timer and work log", () => {
     ]) expect(go).toThrow(TimerQuestion);
     expect(listLog(db, a.id)).toEqual([]);
     expect(listTasks(db).find((t) => t.id === a.id)).toMatchObject({ timerStartedAt: at(D, "09:00"), status: "in_progress" });
-    startTimer(db, b.id, late, { at: at(D, "10:00") });
+    startTimer(db, b.id, late, { startedAt: at(D, "09:00"), at: at(D, "10:00") });
     expect(listLog(db, a.id)).toMatchObject([{ minutes: 60 }]);
   });
   it("discards on request, and refuses a stop time before the start or in the future", () => {
     const t = createTask(db, { title: "A" });
     startTimer(db, t.id, at(D, "09:00"));
-    expect(() => stopTimer(db, t.id, at(D, "14:00"), { at: at(D, "08:59") })).toThrow();
-    expect(() => stopTimer(db, t.id, at(D, "14:00"), { at: at(D, "14:01") })).toThrow();
+    expect(() => stopTimer(db, t.id, at(D, "14:00"), { startedAt: at(D, "09:00"), at: at(D, "08:59") })).toThrow(/before the start/);
+    expect(() => stopTimer(db, t.id, at(D, "14:00"), { startedAt: at(D, "09:00"), at: at(D, "14:01") })).toThrow(/in the future/);
     expect(task(t.id).timerStartedAt).toBe(at(D, "09:00"));
-    expect(stopTimer(db, t.id, at(D, "14:00"), "discard").timerStartedAt).toBeNull();
+    expect(stopTimer(db, t.id, at(D, "14:00"), { startedAt: at(D, "09:00"), at: null }).timerStartedAt).toBeNull();
     expect(listLog(db, t.id)).toEqual([]);
   });
   it("keeps logged time when the task is deleted, under its last title", () => {
@@ -119,20 +122,42 @@ describe("timer and work log", () => {
     startTimer(db, a.id, at(D, "09:00"));
     const before = everything();
     expect(() => startTimer(db, done.id, at(D, "09:30"))).toThrow("Task is finished");
-    expect(() => startTimer(db, b.id, at(D, "13:00"), { at: at(D, "13:01") })).toThrow();
+    expect(() => startTimer(db, b.id, at(D, "13:00"), { startedAt: at(D, "09:00"), at: at(D, "13:01") })).toThrow(/in the future/);
     expect(() => startTimer(db, "nope", at(D, "09:30"))).toThrow();
     expect(everything()).toEqual(before);
   });
-  it.each([["discard"], [{ at: at(D, "10:00") }]] as const)("an answer meant for a long timer never touches a newer short one: %j", (stop) => {
+  it.each(LATE)("an answer meant for a long timer never touches a newer short one: %j", (stop) => {
     const [a, b, c] = ["A", "B", "C"].map((title) => createTask(db, { title }));
     const now = at(D, "13:00");
     startTimer(db, a.id, at(D, "09:00"));
     expect(() => startTimer(db, c.id, now)).toThrow(TimerQuestion);
     // Meanwhile, in another tab:
-    stopTimer(db, a.id, at(D, "12:50"), { at: at(D, "11:00") });
+    stopTimer(db, a.id, at(D, "12:50"), { startedAt: at(D, "09:00"), at: at(D, "11:00") });
     startTimer(db, b.id, at(D, "12:50"));
     expect(startTimer(db, c.id, now, stop).timerStartedAt).toBe(now);
     expect(listLog(db, b.id).map((l) => l.minutes)).toEqual([10]);
+  });
+  describe.each(LATE)("a late answer after the same task was stopped and restarted: %j", (stop) => {
+    it.each([
+      ["stopTimer", (id: string, now: number) => stopTimer(db, id, now, stop)],
+      ["setTaskStatus", (id: string, now: number) => setTaskStatus(db, id, "done", now, stop)],
+      ["deleteTask", (id: string, now: number) => deleteTask(db, id, now, stop)],
+    ])("%s logs the new stretch up to now, or asks again when it is long", (_name, go) => {
+      const t = createTask(db, { title: "A" });
+      startTimer(db, t.id, at(D, "12:50"));
+      const before = everything();
+      expect(() => go(t.id, at(D, "16:00"))).toThrow(TimerQuestion);
+      expect(everything()).toEqual(before);
+      go(t.id, at(D, "13:00"));
+      expect(db.select().from(workLog).all().map((l) => l.minutes)).toEqual([10]);
+      expect(listTasks(db).filter((x) => x.timerStartedAt != null)).toEqual([]);
+    });
+  });
+  it("does not log a short timer when its own answer says so", () => {
+    const t = createTask(db, { title: "A" });
+    startTimer(db, t.id, at(D, "09:00"));
+    expect(stopTimer(db, t.id, at(D, "09:20"), { startedAt: at(D, "09:00"), at: null }).timerStartedAt).toBeNull();
+    expect(listLog(db, t.id)).toEqual([]);
   });
   describe("with several timers left running from before the one-timer rule", () => {
     // updateTask cannot set the timer, so write the old state directly.
@@ -148,7 +173,7 @@ describe("timer and work log", () => {
       const before = everything();
       expect(() => startTimer(db, next.id, at(D, "13:20"))).toThrow(TimerQuestion);
       expect(everything()).toEqual(before);
-      startTimer(db, next.id, at(D, "13:20"), { at: at(D, "10:00") });
+      startTimer(db, next.id, at(D, "13:20"), { startedAt: at(D, "09:00"), at: at(D, "10:00") });
       expect(listLog(db, long.id)).toMatchObject([{ minutes: 60 }]);
       expect(listLog(db, short.id)).toMatchObject([{ minutes: 20 }]);
       expect(listTasks(db).filter((t) => t.timerStartedAt != null).map((t) => t.title)).toEqual(["Next"]);
@@ -158,17 +183,17 @@ describe("timer and work log", () => {
       running("Longer", "08:00");
       const next = createTask(db, { title: "Next" });
       const before = everything();
-      expect(() => startTimer(db, next.id, at(D, "13:20"), "discard")).toThrow(/several timers/i);
+      expect(() => startTimer(db, next.id, at(D, "13:20"), { startedAt: at(D, "09:00"), at: null })).toThrow(/several timers/i);
       expect(everything()).toEqual(before);
     });
   });
   it("accepts a stop time nobody asked for, and logs nothing when it equals the start", () => {
     const t = createTask(db, { title: "A" });
     startTimer(db, t.id, at(D, "09:00"));
-    stopTimer(db, t.id, at(D, "10:00"), { at: at(D, "09:15") });
+    stopTimer(db, t.id, at(D, "10:00"), { startedAt: at(D, "09:00"), at: at(D, "09:15") });
     expect(listLog(db, t.id).map((l) => l.minutes)).toEqual([15]);
     startTimer(db, t.id, at(D, "11:00"));
-    expect(stopTimer(db, t.id, at(D, "12:00"), { at: at(D, "11:00") }).timerStartedAt).toBeNull();
+    expect(stopTimer(db, t.id, at(D, "12:00"), { startedAt: at(D, "11:00"), at: at(D, "11:00") }).timerStartedAt).toBeNull();
     expect(listLog(db, t.id)).toHaveLength(1);
   });
   it("does not log a stretch twice from a task read before the stop", () => {

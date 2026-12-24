@@ -28,7 +28,9 @@ export const logInput = z.object({
   minutes: z.number(minutes).int(minutes).min(1, minutes).max(1440, minutes),
 });
 
-export const stopInput = z.union([z.object({ at: z.number().int() }), z.literal("discard")]).optional();
+export const logPatchInput = logInput.partial().refine((p) => p.day !== undefined || p.minutes !== undefined, "Nothing to change");
+
+export const stopInput = z.object({ startedAt: z.number().int(), at: z.number().int().nullable() }).optional();
 
 export const emailTasksInput = z
   .array(

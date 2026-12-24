@@ -78,7 +78,7 @@ describe("suggestion applier", () => {
     expect(row(s.id)).toEqual(s);
     expect(listTasks(db)).toEqual([before]);
     expect(db.select().from(workLog).all()).toEqual([]);
-    stopTimer(db, t.id, 4 * HOUR, "discard");
+    stopTimer(db, t.id, 4 * HOUR, { startedAt: 0, at: null });
     expect(acceptSuggestion(db, s.id, 4 * HOUR)).toEqual({ status: "accepted" });
     expect(listTasks(db)[0]).toMatchObject({ estimateMin: 45, scheduledFor: "2026-12-11", status: "done" });
   });

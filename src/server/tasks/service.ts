@@ -116,7 +116,7 @@ export function setTaskStatus(db: Db, id: string, status: TaskStatus, nowMs: num
   });
 }
 
-/** Stops and logs any other running timer first. `stop` answers only for a long one, so a late answer cannot cut a newer timer. */
+/** Stops and logs any other running timer first. `stop` answers for the one it names. */
 export function startTimer(db: Db, id: string, nowMs: number, stop?: StopChoice): Task {
   return db.transaction(() => {
     const t = get(db, id);
@@ -126,7 +126,7 @@ export function startTimer(db: Db, id: string, nowMs: number, stop?: StopChoice)
     // Several can only be left from before the one-timer rule. One answer cannot be right for two of them.
     const long = running.filter((r) => needsStopAnswer(r.timerStartedAt!, nowMs));
     if (long.length > 1) throw new Error(`Several timers are running. Stop "${long[0].title}" on its own first.`);
-    for (const r of running) stopAndLog(db, r, nowMs, long.includes(r) ? stop : undefined);
+    for (const r of running) stopAndLog(db, r, nowMs, stop);
     return save(db, id, { timerStartedAt: nowMs, status: "in_progress" });
   });
 }

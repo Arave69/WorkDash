@@ -33,10 +33,12 @@ export function splitByDay(startMs: number, endMs: number): { day: string; minut
 export function stopAndLog(db: Db, task: Task, nowMs: number, stop?: StopChoice): number {
   const start = task.timerStartedAt;
   if (start == null) return 0;
-  if (!stop && needsStopAnswer(start, nowMs)) throw new TimerQuestion(task.id, task.title, start);
-  const end = stop === "discard" ? start : (stop?.at ?? nowMs);
-  if (stop && end < start) throw new Error("The stop time is before the start");
-  if (stop && end > nowMs) throw new Error("The stop time is in the future");
+  // A late answer, sent after the timer was stopped and started again elsewhere, must not touch the new stretch.
+  const at = stop?.startedAt === start ? stop.at : undefined;
+  if (at === undefined && needsStopAnswer(start, nowMs)) throw new TimerQuestion(task.id, task.title, start);
+  if (at != null && at < start) throw new Error("The stop time is before the start");
+  if (at != null && at > nowMs) throw new Error("The stop time is in the future");
+  const end = at === undefined ? nowMs : (at ?? start);
   return db.transaction((tx) => {
     // Matching the start time means a stretch that was already stopped is never logged again.
     const t = tx

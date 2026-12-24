@@ -48,7 +48,9 @@ describe("timer actions", () => {
     expect(await setTaskStatusAction(t.id, "done")).toEqual(question);
     expect(await deleteTaskAction(t.id)).toEqual(question);
     expect(await startTimerAction(createTask(db, { title: "B" }).id)).toEqual(question);
-    expect(await stopTimerAction(t.id, { at: startedAt + HOUR })).toEqual({ ok: true, logged: 60 });
+    expect(await stopTimerAction(t.id, { startedAt, at: startedAt + HOUR })).toEqual({ ok: true, logged: 60 });
+    startTimer(db, t.id, startedAt);
+    expect(await stopTimerAction(t.id, { startedAt, at: null })).toEqual({ ok: true, logged: 0 });
   });
   it("report the minutes logged, also when the task is deleted", async () => {
     const [a, b] = ["A", "B"].map((title) => createTask(db, { title }));
@@ -87,6 +89,7 @@ describe("log actions", () => {
       expect(await addLogAction(t.id, { ...good, ...bad })).toEqual(expect.any(String));
       expect(await updateLogAction(row.id, bad)).toEqual(expect.any(String));
     }
+    expect(await updateLogAction(row.id, {})).toEqual(expect.any(String));
     expect(await listLogAction(t.id)).toEqual([row]);
   });
 });
