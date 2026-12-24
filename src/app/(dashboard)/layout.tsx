@@ -7,8 +7,9 @@ import { ChatProvider } from "@/components/chat/ChatProvider";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { PanelSpotlight } from "@/components/layout/PanelSpotlight";
 import { TaskDialogs } from "@/components/tasks/TaskDialogs";
+import { TimerWatch } from "@/components/tasks/TimerWatch";
 import { getDb } from "@/server/db/client";
-import { countOpenToday } from "@/server/tasks/service";
+import { countOpenToday, runningTasks } from "@/server/tasks/service";
 import { countCurrentProjects } from "@/server/projects/service";
 import { listRadar } from "@/server/radar/service";
 import { listLabs } from "@/server/lab/service";
@@ -37,6 +38,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         initials={name ? name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() : null}
       >
         <Header />
+        <TimerWatch startedAt={runningTasks(db)[0]?.timerStartedAt ?? null} />
         <main className="flex-1 px-4 pt-4 pb-6 md:px-6">{children}</main>
       </Shell>
       <ChatPanel />

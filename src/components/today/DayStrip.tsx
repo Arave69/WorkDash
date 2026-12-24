@@ -8,7 +8,7 @@ type Stats = { total: number; completionPct: number };
 export function DayStrip({ total, completionPct }: Stats) {
   const complete = completionPct === 100;
   return (
-    <div className="hud-strip flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+    <div className="hud-strip flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
       <PageTitle icon={SunIcon}>Today</PageTitle>
       {total === 0 ? (
         <p className="text-sm text-text-muted">Nothing planned yet. Add a task below.</p>

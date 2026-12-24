@@ -3,9 +3,9 @@ import type { Db } from "@/server/db/client";
 import { tasks, workLog, type Task } from "@/server/db/schema";
 import { isPlanDate, isWeekend } from "@/lib/dates";
 import { countDays, endFor, extendSpan, moveSpan } from "@/lib/span";
-import { needsStopAnswer, type StopChoice } from "@/lib/timer";
+import { needsStopAnswer, type Running, type StopChoice } from "@/lib/timer";
 import type { z } from "zod";
-import { stopAndLog } from "./log";
+import { loggedByTask, stopAndLog } from "./log";
 import type { emailTasksInput } from "./schemas";
 
 export type TaskStatus = Task["status"];
@@ -121,13 +121,25 @@ export function setTaskStatus(db: Db, id: string, status: TaskStatus, nowMs: num
   });
 }
 
+/** Longest running first. More than one can only be left from before the one-timer rule. */
+export function runningTasks(db: Db): Task[] {
+  return db.select().from(tasks).where(isNotNull(tasks.timerStartedAt)).orderBy(asc(tasks.timerStartedAt)).all();
+}
+
+/** What the "Still working?" reminder needs to know. */
+export function runningTimer(db: Db): Running | null {
+  const [t] = runningTasks(db);
+  if (!t) return null;
+  return { id: t.id, title: t.title, startedAt: t.timerStartedAt!, estimateMin: t.estimateMin, totalMin: t.actualMin + (loggedByTask(db).get(t.id) ?? 0) };
+}
+
 /** Stops and logs any other running timer first. `stop` answers for the one it names. */
 export function startTimer(db: Db, id: string, nowMs: number, stop?: StopChoice): Task {
   return db.transaction(() => {
     const t = get(db, id);
     if (t.status === "done") throw new Error("Task is finished");
     if (t.timerStartedAt != null) return t;
-    const running = db.select().from(tasks).where(isNotNull(tasks.timerStartedAt)).all();
+    const running = runningTasks(db);
     // Several can only be left from before the one-timer rule. One answer cannot be right for two of them.
     const long = running.filter((r) => needsStopAnswer(r.timerStartedAt!, nowMs));
     if (long.length > 1) throw new Error(`Several timers are running. Stop "${long[0].title}" on its own first.`);

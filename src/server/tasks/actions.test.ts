@@ -15,7 +15,7 @@ const db = createDb(":memory:");
 vi.mock("@/server/db/client", async (orig) => ({ ...(await orig<object>()), getDb: () => db }));
 
 const actions = await import("@/server/tasks/actions");
-const { addLogAction, addStepAction, deleteLogAction, deleteStepAction, deleteTaskAction, moveStepAction, renameStepAction, setStepDoneAction, listLogAction, setTaskStatusAction, startTimerAction, stopTimerAction, updateLogAction } = actions;
+const { addLogAction, addStepAction, deleteLogAction, deleteStepAction, deleteTaskAction, moveStepAction, renameStepAction, setStepDoneAction, listLogAction, setTaskStatusAction, startTimerAction, stopAskedTimerAction, stopTimerAction, updateLogAction } = actions;
 
 const HOUR = 60 * 60_000;
 // Noon, so that a few minutes earlier is still the same Kuala Lumpur day.
@@ -59,6 +59,29 @@ describe("timer actions", () => {
     vi.setSystemTime(NOON + 5 * 60_000);
     expect(await deleteTaskAction(b.id)).toEqual({ ok: true, logged: 5 });
     expect(await stopTimerAction(a.id)).toEqual({ ok: true, logged: 0 });
+  });
+  it("stop the timer a reminder asked about, and give its task back", async () => {
+    const t = createTask(db, { title: "A" });
+    const startedAt = NOON - 4 * HOUR;
+    startTimer(db, t.id, startedAt);
+    expect(await stopAskedTimerAction(t.id, { startedAt, at: startedAt + HOUR })).toMatchObject({
+      ok: true,
+      logged: 60,
+      task: { id: t.id, timerStartedAt: null, totalMin: 60, steps: [] },
+    });
+  });
+  it("never stop another timer than the one a reminder asked about", async () => {
+    const [a, b] = ["A", "B"].map((title) => createTask(db, { title }));
+    const asked = { startedAt: NOON - 60 * 60_000, at: NOON };
+    const gone = { ok: false, error: expect.stringContaining("no longer running") };
+    expect(await stopAskedTimerAction(a.id, asked)).toEqual(gone);
+    // Restarted, then replaced by another task's timer.
+    for (const t of [a, b]) {
+      startTimer(db, t.id, NOON - 60_000);
+      expect(await stopAskedTimerAction(a.id, asked)).toEqual(gone);
+      expect(listTasks(db).find((x) => x.id === t.id)!.timerStartedAt).toBe(NOON - 60_000);
+    }
+    expect(db.select().from(workLog).all().filter((l) => l.taskId === b.id)).toEqual([]);
   });
   it("return an error message for a refused change", async () => {
     const t = createTask(db, { title: "A" });

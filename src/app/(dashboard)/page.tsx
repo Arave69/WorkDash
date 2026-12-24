@@ -16,6 +16,7 @@ import { QuickAdd } from "@/components/tasks/QuickAdd";
 import { OrphanAfterStops } from "@/components/tasks/AfterStop";
 import { TaskList } from "@/components/tasks/TaskList";
 import { DayStrip } from "@/components/today/DayStrip";
+import { ReminderSettings } from "@/components/today/ReminderSettings";
 import { KpiTiles } from "@/components/today/KpiTiles";
 import { TrendChart } from "@/components/today/TrendChart";
 import { GoalRings } from "@/components/today/GoalRings";
@@ -38,7 +39,10 @@ export default function TodayPage() {
 
   return (
     <div className="space-y-4">
-      <DayStrip total={stats.total} completionPct={stats.completionPct} />
+      <div className="flex gap-2">
+        <DayStrip total={stats.total} completionPct={stats.completionPct} />
+        <ReminderSettings />
+      </div>
       <div className="@container">
         {/* Bento: KPIs across the top, the day's plan as the big tile, supporting cards around it.
             Dense flow lets a narrow card fill the gap a wide one leaves on two columns. */}

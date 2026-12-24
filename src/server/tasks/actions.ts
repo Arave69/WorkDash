@@ -10,6 +10,7 @@ import * as log from "./log";
 import { parseQuickAdd } from "./quickAdd";
 import * as svc from "./service";
 import * as steps from "./steps";
+import { withDetails, type TaskView } from "./view";
 import { emailTasksInput, idInput as id, logInput, logPatchInput, stepText, stopInput, taskPatchInput } from "./schemas";
 
 function refresh() {
@@ -103,6 +104,18 @@ export async function stopTimerAction(taskId: string, stop?: StopChoice): Promis
   await requireSession();
   const [task, answer] = [id.parse(taskId), stopInput.parse(stop)];
   return timerResult((db) => svc.stopTimer(db, task, Date.now(), answer));
+}
+
+/** For the "Still working?" reminder: stops only the timer it asked about, never a newer one. Returns the task as it is now. */
+export async function stopAskedTimerAction(taskId: string, stop: StopChoice): Promise<{ ok: true; logged: number; task: TaskView } | Extract<TimerResult, { ok: false }>> {
+  await requireSession();
+  const [task, answer] = [id.parse(taskId), stopInput.unwrap().parse(stop)];
+  let view!: TaskView;
+  const r = timerResult((db) => {
+    if (!svc.runningTasks(db).some((t) => t.id === task && t.timerStartedAt === answer.startedAt)) throw new Error("That timer is no longer running. Nothing was changed.");
+    [view] = withDetails(db, [svc.stopTimer(db, task, Date.now(), answer)], todayKL());
+  });
+  return r.ok ? { ...r, task: view } : r;
 }
 
 export async function deleteTaskAction(taskId: string, stop?: StopChoice): Promise<TimerResult> {

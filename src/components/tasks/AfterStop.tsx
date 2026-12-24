@@ -48,6 +48,13 @@ function markFocused(stop: Stopped) {
   stop.focused = true;
 }
 
+/** What became of the time that was just stopped. */
+export function stopText({ logged, edited }: Stopped): string {
+  if (edited) return "Time updated";
+  if (logged === "skipped") return "Not logged";
+  return logged ? `Logged ${fmtMin(logged)}` : "Less than a minute, not logged";
+}
+
 /** For stopped tasks whose row is not on the page to be seen. */
 export function OrphanAfterStops({ visibleIds }: { visibleIds: string[] }) {
   const stopped = useSyncExternalStore(watch, () => all, () => none);
@@ -135,7 +142,7 @@ export function AfterStop({ task, stop, onClose }: { task: TaskView; stop: Stopp
     <form onSubmit={save} className="mt-2 space-y-2 border-t border-border pt-2">
       <div className="touch-targets flex flex-wrap items-center gap-x-1">
         <h3 ref={heading} tabIndex={-1} className="text-sm font-medium outline-none">
-          {stop.edited ? "Time updated" : logged === "skipped" ? "Not logged" : logged ? `Logged ${fmtMin(logged)}` : "Less than a minute, not logged"}
+          {stopText(stop)}
         </h3>
         {(stop.edited || (typeof logged === "number" && logged > 0)) && (
           <>
