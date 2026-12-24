@@ -30,7 +30,15 @@ export function HistoryPanel({ history, index, className }: { history: Day[]; in
                   )}
                   style={{ bottom: `calc(${pct}% + 6px)` }}
                 >
-                  {text}
+                  {isToday ? (
+                    // The full text is wider than a bar and would cover its neighbours.
+                    <>
+                      <span className="group-hover:hidden group-focus-visible:hidden">{d.done}</span>
+                      <span className="hidden group-hover:inline group-focus-visible:inline">{text}</span>
+                    </>
+                  ) : (
+                    text
+                  )}
                 </span>
                 <div
                   className={cn("animate-grow w-full rounded-md transition-colors", isToday ? "bg-brand shadow-glow" : "bg-brand/35 group-hover:bg-brand/55")}
