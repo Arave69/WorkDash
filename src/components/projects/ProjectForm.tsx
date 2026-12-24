@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Project } from "@/server/db/schema";
 import type { Option } from "@/components/tasks/TaskEditDialog";
+import { withCurrent } from "@/lib/changed";
 import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -98,7 +99,7 @@ export function ProjectForm({ project, goals, trigger }: { project?: Project; go
               Goal
               <select name="goalId" defaultValue={project?.goalId ?? ""} className={selectCls}>
                 <option value="">None</option>
-                {goals.map((g) => (
+                {withCurrent(goals, project?.goalId ?? null).map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.title}
                   </option>

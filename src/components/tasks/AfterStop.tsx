@@ -9,6 +9,7 @@ import { fmtMin } from "@/lib/format";
 import { addStepAction, setStepDoneAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
 import { stepError } from "./TaskSteps";
+import { TimeLogDialog } from "./TimeLogDialog";
 
 type Stopped = { task: TaskView; logged: number | "skipped"; focused: boolean };
 
@@ -79,6 +80,8 @@ export function AfterStop({ task, stop, onClose }: { task: TaskView; stop: Stopp
 
   const finishedField = useRef<HTMLInputElement>(null);
   const nextField = useRef<HTMLInputElement>(null);
+  const [editingTime, setEditingTime] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
 
   // Focus once per stop.
   useEffect(() => {
@@ -124,37 +127,59 @@ export function AfterStop({ task, stop, onClose }: { task: TaskView; stop: Stopp
   }
 
   return (
-    <form onSubmit={save} className="mt-2 space-y-2 border-t border-border pt-2">
-      <h3 ref={heading} tabIndex={-1} className="text-sm font-medium outline-none">
-        {logged === "skipped" ? "Not logged" : logged ? `Logged ${fmtMin(logged)}` : "Less than a minute, not logged"}
-      </h3>
-      <fieldset className="space-y-1.5">
-        <legend className="mb-1 text-xs text-text-muted">What did you finish?</legend>
-        {open.map((s) => (
-          <Label key={s.id} className="flex items-center gap-2 font-normal pointer-coarse:min-h-11">
-            <Checkbox checked={ticked.includes(s.id)} onCheckedChange={(v) => setTicked((t) => (v === true ? [...t, s.id] : t.filter((id) => id !== s.id)))} />
-            <span className="min-w-0 break-words">{s.text}</span>
-          </Label>
-        ))}
-        <Input ref={finishedField} aria-label="Something else you finished" placeholder={open.length ? "Or type one…" : "Type one…"} maxLength={200} value={finished} onChange={(e) => setFinished(e.target.value)} />
-      </fieldset>
-      <Label className="grid gap-1 text-xs font-normal text-text-muted">
-        What&rsquo;s next?
-        <Input ref={nextField} maxLength={200} value={next} onChange={(e) => setNext(e.target.value)} />
-      </Label>
-      {error && (
-        <p role="alert" className="text-xs text-danger">
-          {error}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="ghost" onClick={onClose}>
-          Skip
-        </Button>
-        <Button type="submit" size="sm" className="aria-disabled:opacity-50" aria-disabled={saving}>
-          Save
-        </Button>
-      </div>
-    </form>
+    <>
+      <form onSubmit={save} className="mt-2 space-y-2 border-t border-border pt-2">
+        <div className="touch-targets flex flex-wrap items-center gap-x-1">
+          <h3 ref={heading} tabIndex={-1} className="text-sm font-medium outline-none">
+            {logged === "skipped" ? "Not logged" : logged ? `Logged ${fmtMin(logged)}` : "Less than a minute, not logged"}
+          </h3>
+          {typeof logged === "number" && logged > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <Button ref={editButton} type="button" size="xs" variant="link" aria-label={`Edit the logged time of "${task.title}"`} onClick={() => setEditingTime(true)}>
+                Edit
+              </Button>
+            </>
+          )}
+        </div>
+        <fieldset className="space-y-1.5">
+          <legend className="mb-1 text-xs text-text-muted">What did you finish?</legend>
+          {open.map((s) => (
+            <Label key={s.id} className="flex items-center gap-2 font-normal pointer-coarse:min-h-11">
+              <Checkbox checked={ticked.includes(s.id)} onCheckedChange={(v) => setTicked((t) => (v === true ? [...t, s.id] : t.filter((id) => id !== s.id)))} />
+              <span className="min-w-0 break-words">{s.text}</span>
+            </Label>
+          ))}
+          <Input ref={finishedField} aria-label="Something else you finished" placeholder={open.length ? "Or type one…" : "Type one…"} maxLength={200} value={finished} onChange={(e) => setFinished(e.target.value)} />
+        </fieldset>
+        <Label className="grid gap-1 text-xs font-normal text-text-muted">
+          What&rsquo;s next?
+          <Input ref={nextField} maxLength={200} value={next} onChange={(e) => setNext(e.target.value)} />
+        </Label>
+        {error && (
+          <p role="alert" className="text-xs text-danger">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+            Skip
+          </Button>
+          <Button type="submit" size="sm" className="aria-disabled:opacity-50" aria-disabled={saving}>
+            Save
+          </Button>
+        </div>
+      </form>
+      {/* Outside the form: events from the dialog's own forms would otherwise reach it. */}
+      <TimeLogDialog
+        task={task}
+        open={editingTime}
+        onOpenChange={setEditingTime}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          editButton.current?.focus();
+        }}
+      />
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtClock, timeAgo } from "./format";
+import { fmtClock, parseMinutes, timeAgo } from "./format";
 
 const MIN = 60_000;
 
@@ -25,5 +25,22 @@ describe("fmtClock", () => {
   it("adds hours from one hour on", () => {
     expect(fmtClock(3600)).toBe("1:00:00");
     expect(fmtClock(72_046)).toBe("20:00:46");
+  });
+});
+
+describe("parseMinutes", () => {
+  it("reads hours, minutes and both", () => {
+    expect(parseMinutes("1h30m")).toBe(90);
+    expect(parseMinutes("45m")).toBe(45);
+    expect(parseMinutes("90m")).toBe(90);
+    expect(parseMinutes("2h")).toBe(120);
+    expect(parseMinutes("1.5h")).toBe(90);
+    expect(parseMinutes("100h")).toBe(6000);
+  });
+  it("gives null for no time", () => {
+    expect(parseMinutes("abc")).toBeNull();
+    expect(parseMinutes("0m")).toBeNull();
+    expect(parseMinutes("")).toBeNull();
+    expect(parseMinutes("45")).toBeNull();
   });
 });

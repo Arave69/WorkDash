@@ -21,3 +21,10 @@ export function fmtClock(sec: number): string {
   const rest = `${two(Math.floor(sec / 60) % 60)}:${two(sec % 60)}`;
   return h ? `${h}:${rest}` : rest;
 }
+
+/** "1h30m", "45m" or "1.5h" → minutes. Null when it is not a time, or is under a minute. */
+export function parseMinutes(text: string): number | null {
+  const m = text.trim().match(/^(?:(\d+(?:\.\d+)?)h)?(?:(\d+)m)?$/);
+  const minutes = m ? Math.round(Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) : 0;
+  return minutes >= 1 ? minutes : null;
+}
