@@ -5,8 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useStored } from "@/components/chat/useStored";
 import { Button } from "@/components/ui/button";
-import { fmtMin } from "@/lib/format";
-import { needsStopAnswer, nudgeDueAt, parseNudge, type Running } from "@/lib/timer";
+import { needsStopAnswer, nudgeDueAt, parseNudge, runningText, type Running } from "@/lib/timer";
 import { cn } from "@/lib/utils";
 import { stopAskedTimerAction } from "@/server/tasks/actions";
 import { showAfterStop, stopText, useAfterStop } from "./AfterStop";
@@ -16,13 +15,13 @@ import { keepFocus } from "./taskDialog";
 
 const CHECK_MS = 30_000;
 
-/** Asks "Still working?" about a timer that may be forgotten. `startedAt` is the timer the server last rendered: when it changes, a timer action has just run. */
-export function TimerWatch({ startedAt }: { startedAt: number | null }) {
+/** Asks "Still working?" about a timer that may be forgotten. `renderedAt` changes with every task action, because each one renders the layout again, and that is when to check again. */
+export function TimerWatch({ renderedAt }: { renderedAt: number }) {
   const [remind] = useStored(REMIND_KEY, "on");
-  return remind === "off" ? null : <Watch startedAt={startedAt} />;
+  return remind === "off" ? null : <Watch renderedAt={renderedAt} />;
 }
 
-function Watch({ startedAt }: { startedAt: number | null }) {
+function Watch({ renderedAt }: { renderedAt: number }) {
   const path = usePathname();
   const router = useRouter();
   const [running, setRunning] = useState<Running | null>(null);
@@ -34,6 +33,7 @@ function Watch({ startedAt }: { startedAt: number | null }) {
   const [busy, setBusy] = useState(false);
   const [stoppedId, setStoppedId] = useState("");
   const [shownPath, setShownPath] = useState(path);
+  const section = useRef<HTMLElement>(null);
   const request = useRef<AbortController>(null);
   const stopped = useAfterStop(stoppedId);
 
@@ -72,12 +72,13 @@ function Watch({ startedAt }: { startedAt: number | null }) {
       document.removeEventListener("visibilitychange", onVisible);
       request.current?.abort();
     };
-  }, [startedAt, check]);
+  }, [renderedAt, check]);
 
   const due = running && now !== null && now >= nudgeDueAt(running, parseNudge(nudge)) ? running : null;
+  if (due && stoppedId) setStoppedId("");
 
   function closeAsk() {
-    if (ask) keepFocus(ask.id, ask.opener);
+    if (ask) keepFocus(ask.id, ask.opener, section.current);
     setAsk(null);
   }
 
@@ -91,13 +92,19 @@ function Watch({ startedAt }: { startedAt: number | null }) {
       closeAsk();
       setRunning(null);
       showAfterStop(r.task, at === null ? "skipped" : r.logged);
-      setStoppedId(timer.id);
+      // A row on this page asks "What did you finish?" itself.
+      if (!document.querySelector(`[data-task-more="${CSS.escape(timer.id)}"]`)) setStoppedId(timer.id);
     }
     void check();
     if (r?.ok) return null;
     // The timer changed in another tab, so the rows on this page are out of date too.
     router.refresh();
     return r && "error" in r ? r.error : "That didn't save. Try again.";
+  }
+
+  function keepGoing(timer: Running) {
+    setError(null);
+    answerNudge(timer);
   }
 
   async function stopNow(e: React.MouseEvent<HTMLElement>, timer: Running) {
@@ -108,7 +115,7 @@ function Watch({ startedAt }: { startedAt: number | null }) {
     if (message) setError({ startedAt: timer.startedAt, message });
   }
 
-  // Today asks "What did you finish?" itself.
+  // Today asks "What did you finish?" itself, with or without the row.
   const note = !due && path !== "/" ? stopped : undefined;
   let announce = "";
   if (due) announce = `Still working on “${due.title}”?`;
@@ -118,17 +125,18 @@ function Watch({ startedAt }: { startedAt: number | null }) {
     <>
       {/* In the page's flow below the header, so it covers neither the header nor the chat button. */}
       <section
+        ref={section}
         aria-label={announce ? "Timer reminder" : undefined}
         className={cn("sticky top-3 z-20 mx-4 md:mx-6", announce && "hud-overlay mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-3")}
       >
         <p className="min-w-0 flex-1 basis-60 text-sm wrap-anywhere">
           {/* Always on the page, so that new text is announced. The minutes stay outside: they would be read out each time. */}
           <span role="status">{announce}</span>
-          {due && ` ${fmtMin(Math.max(0, Math.floor((now! - due.startedAt) / 60_000)))} so far.`}
+          {due && ` ${runningText(due, now!)}`}
         </p>
         {due && (
-          <Actions key={due.id} taskId={due.id} busy={busy}>
-            <Button size="sm" onClick={() => answerNudge(due)}>
+          <Actions key={due.id} taskId={due.id} section={section} busy={busy}>
+            <Button size="sm" onClick={() => keepGoing(due)}>
               Keep going
             </Button>
             <Button size="sm" variant="secondary" aria-disabled={busy} onClick={(e) => void stopNow(e, due)}>
@@ -140,9 +148,14 @@ function Watch({ startedAt }: { startedAt: number | null }) {
           </Actions>
         )}
         {note && (
-          <Link href="/" className="text-sm text-brand underline-offset-2 hover:underline pointer-coarse:leading-[44px]">
-            What did you finish?
-          </Link>
+          <Actions taskId={note.task.id} section={section}>
+            <Button asChild size="sm" variant="link">
+              <Link href="/">What did you finish?</Link>
+            </Button>
+            <Button size="sm" variant="ghost" aria-label="Dismiss this note" onClick={() => setStoppedId("")}>
+              Dismiss
+            </Button>
+          </Actions>
         )}
         {due && error?.startedAt === due.startedAt && (
           <p role="alert" className="basis-full text-xs text-danger">
@@ -167,15 +180,15 @@ function Watch({ startedAt }: { startedAt: number | null }) {
   );
 }
 
-function Actions({ taskId, busy, children }: { taskId: string; busy: boolean; children: React.ReactNode }) {
+function Actions({ taskId, section, busy, children }: { taskId: string; section: React.RefObject<HTMLElement | null>; busy?: boolean; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   // Runs just before the buttons leave the page, whatever the reason: this tab, another tab or the server.
   useLayoutEffect(() => {
-    const el = box.current;
+    const [el, reminder] = [box.current, section.current];
     return () => {
-      if (el?.contains(document.activeElement)) keepFocus(taskId);
+      if (el?.contains(document.activeElement)) keepFocus(taskId, null, reminder);
     };
-  }, [taskId]);
+  }, [taskId, section]);
   return (
     <div ref={box} className={cn("touch-targets flex flex-wrap gap-2", busy && "opacity-60")}>
       {children}

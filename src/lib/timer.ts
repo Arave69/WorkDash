@@ -1,4 +1,5 @@
 import { klInputMs, todayKL } from "./dates";
+import { fmtMin } from "./format";
 
 export const LONG_TIMER_MS = 3 * 60 * 60_000;
 
@@ -50,6 +51,12 @@ export function nudgeDueAt(r: Running, s: NudgeState | null): number {
   if (answeredAt !== null) return answeredAt + HOUR_MS;
   const left = (r.estimateMin ?? 0) - r.totalMin;
   return r.startedAt + Math.min(left > 0 ? left * 60_000 : HOUR_MS, LONG_TIMER_MS);
+}
+
+/** How long the timer has been running, with the task's total when time was logged before. */
+export function runningText(r: Running, nowMs: number): string {
+  const min = Math.max(0, Math.floor((nowMs - r.startedAt) / 60_000));
+  return r.totalMin > 0 ? `${fmtMin(min)} now, ${fmtMin(r.totalMin + min)} in total.` : `${fmtMin(min)} so far.`;
 }
 
 /** True once when the reminder falls due, then every hour until it is answered. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LONG_TIMER_MS, needsStopAnswer, nudgeDueAt, nudgeFor, parseNudge, shouldNotify, stopTimeFrom } from "./timer";
+import { LONG_TIMER_MS, needsStopAnswer, nudgeDueAt, nudgeFor, parseNudge, runningText, shouldNotify, stopTimeFrom } from "./timer";
 
 const at = (day: string, hm: string) => Date.parse(`${day}T${hm}:00+08:00`);
 
@@ -50,6 +50,11 @@ describe("the \"Still working?\" reminder", () => {
     expect(shouldNotify(r, { key: "t:0", answeredAt: 80 * MIN, notifiedAt: 79 * MIN }, 139 * MIN)).toBe(false);
     expect(shouldNotify(r, { key: "t:0", answeredAt: 80 * MIN, notifiedAt: 90 * MIN }, 140 * MIN)).toBe(true);
     expect(shouldNotify(r, { key: "other:0", answeredAt: null, notifiedAt: 29 * MIN }, 30 * MIN)).toBe(true);
+  });
+  it("says how long the timer runs, and the total when time was logged before", () => {
+    expect(runningText({ ...r, totalMin: 0 }, 65 * MIN + 59_000)).toBe("1h5m so far.");
+    expect(runningText({ ...r, totalMin: 85 }, 5 * MIN)).toBe("5m now, 1h30m in total.");
+    expect(runningText({ ...r, startedAt: 10 * MIN, totalMin: 0 }, 9 * MIN)).toBe("0m so far.");
   });
   it("keeps the state of its own timer only", () => {
     const own = { key: "t:0", answeredAt: 1, notifiedAt: 2 };
