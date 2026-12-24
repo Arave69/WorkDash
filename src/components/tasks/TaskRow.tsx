@@ -60,6 +60,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
   const wantsEstimate = useRef(false);
   const dayButton = useRef<HTMLButtonElement>(null);
   const estimateButton = useRef<HTMLButtonElement>(null);
+  const estimateField = useRef<HTMLInputElement>(null);
 
   /** A menu item is gone by the time a dialog closes, so from a menu focus goes back to the "…" button. */
   const openDialog = (kind: "time" | "duration" | "day", opener: HTMLElement | null = moreButton.current) => openTaskDialog({ kind, task, opener });
@@ -173,6 +174,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
             {estimating ? (
               <EstimateField
                 task={task}
+                inputRef={estimateField}
                 onClose={(refocus) => {
                   setEstimating(false);
                   if (refocus) setTimeout(() => ((refocus.estimate !== null && estimateButton.current) || moreButton.current)?.focus());
@@ -262,7 +264,9 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
                 if (!wantsEstimate.current) return;
                 wantsEstimate.current = false;
                 e.preventDefault();
-                setEstimating(true);
+                // Already open, with an error: it only needs focus.
+                if (estimating) estimateField.current?.focus();
+                else setEstimating(true);
               }}
             >
               {!done && (
@@ -275,7 +279,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
                   <DropdownMenuSeparator />
                 </>
               )}
-              <DropdownMenuItem onSelect={() => (wantsEstimate.current = !estimating)}>{task.estimateMin == null ? "Add estimate" : "Change estimate"}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => (wantsEstimate.current = true)}>{task.estimateMin == null ? "Add estimate" : "Change estimate"}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => openDialog("time")}>Time…</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => openTaskDialog({ kind: "edit", task, goals, planItems, projects, opener: moreButton.current })}>Edit…</DropdownMenuItem>
               <DropdownMenuSeparator />

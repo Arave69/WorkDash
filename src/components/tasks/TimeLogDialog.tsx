@@ -31,6 +31,7 @@ export function TimeLogDialog({ task, open, onOpenChange, onCloseAutoFocus, onSa
           <DialogDescription className="wrap-anywhere">{task.title}</DialogDescription>
         </DialogHeader>
         <Log task={task} hold={held.hold} onSaved={onSaved} />
+        {held.status}
       </DialogContent>
     </Dialog>
   );

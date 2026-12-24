@@ -64,6 +64,7 @@ export function PickDayDialog({ task, open, onOpenChange, onCloseAutoFocus }: Di
           <DialogDescription className="wrap-anywhere">{task.title}</DialogDescription>
         </DialogHeader>
         <PickDay task={task} hold={held.hold} onSaved={() => onOpenChange(false)} />
+        {held.status}
       </DialogContent>
     </Dialog>
   );

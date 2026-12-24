@@ -13,7 +13,15 @@ const MAX_MIN = 100 * 60;
  * The estimate as a field on the row. Enter or leaving it saves, Escape cancels.
  * `onClose` gets the estimate now on the task when focus should go back, and nothing when the owner moved elsewhere.
  */
-export function EstimateField({ task, onClose }: { task: TaskView; onClose: (refocus?: { estimate: number | null }) => void }) {
+export function EstimateField({
+  task,
+  inputRef,
+  onClose,
+}: {
+  task: TaskView;
+  inputRef: React.Ref<HTMLInputElement>;
+  onClose: (refocus?: { estimate: number | null }) => void;
+}) {
   const [text, setText] = useState(task.estimateMin ? fmtMin(task.estimateMin) : "");
   const [error, setError] = useState<string | null>(null);
   // Enter is followed by a blur, and so is closing: neither may save twice.
@@ -38,6 +46,7 @@ export function EstimateField({ task, onClose }: { task: TaskView; onClose: (ref
   return (
     <>
       <Input
+        ref={inputRef}
         autoFocus
         aria-label={`Estimate for "${task.title}"`}
         aria-invalid={error !== null}

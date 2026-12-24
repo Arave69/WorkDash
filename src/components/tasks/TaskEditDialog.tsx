@@ -40,6 +40,7 @@ export function TaskEditDialog({
           <DialogTitle>Edit task</DialogTitle>
         </DialogHeader>
         <EditForm {...form} hold={held.hold} onSaved={() => onOpenChange(false)} />
+        {held.status}
       </DialogContent>
     </Dialog>
   );

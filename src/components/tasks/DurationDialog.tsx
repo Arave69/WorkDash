@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { todayKL } from "@/lib/dates";
 import { endDayProblem } from "@/lib/span";
 import { setDurationAction, updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
@@ -44,6 +45,7 @@ export function DurationDialog({ task, open, onOpenChange, onCloseAutoFocus }: P
           <DialogDescription className="wrap-anywhere">{task.title}</DialogDescription>
         </DialogHeader>
         <Choices task={task} hold={held.hold} onSaved={() => onOpenChange(false)} />
+        {held.status}
       </DialogContent>
     </Dialog>
   );
@@ -67,9 +69,11 @@ function Choices({ task, hold, onSaved }: { task: TaskView; hold: (save: Promise
 
   function saveEnd(e: React.FormEvent) {
     e.preventDefault();
-    const problem = end ? endDayProblem(task.scheduledFor, end) : "Pick an end day.";
+    // A task with no day yet starts today, as it does with the choices above.
+    const start = task.scheduledFor ?? todayKL();
+    const problem = end ? endDayProblem(start, end) : "Pick an end day.";
     if (problem) return setError(problem);
-    void save(() => updateTaskAction(task.id, { endDate: end, includeWeekends: weekends }));
+    void save(() => updateTaskAction(task.id, { endDate: end, includeWeekends: weekends, ...(!task.scheduledFor && { scheduledFor: start }) }));
   }
 
   return (
@@ -92,7 +96,7 @@ function Choices({ task, hold, onSaved }: { task: TaskView; hold: (save: Promise
       <form noValidate onSubmit={saveEnd} className="flex items-end gap-2">
         <Label className="grid flex-1 gap-1 text-xs text-text-muted">
           End day
-          <Input type="date" min={task.scheduledFor ?? undefined} value={end} onChange={(e) => setEnd(e.target.value)} />
+          <Input type="date" min={task.scheduledFor ?? todayKL()} value={end} onChange={(e) => setEnd(e.target.value)} />
         </Label>
         <Button type="submit">Save</Button>
       </form>
