@@ -3,7 +3,7 @@ import { createDb, type Db } from "@/server/db/client";
 import { tasks } from "@/server/db/schema";
 import { createProject } from "@/server/projects/service";
 import { parseQuickAdd } from "./quickAdd";
-import { emailTasksInput } from "./schemas";
+import { emailTasksInput, taskPatchInput } from "./schemas";
 import {
   completionHistory,
   countOpenToday,
@@ -12,9 +12,11 @@ import {
   createTask,
   dailyStats,
   deleteTask,
+  extendTask,
   listTasks,
   listTasksForDay,
   listUnfinishedBefore,
+  setDuration,
   setTaskStatus,
   startTimer,
   stopTimer,
@@ -194,4 +196,77 @@ describe("emailTasksInput", () => {
   it("rejects a 301-char title", () => expect(emailTasksInput.safeParse([{ ...ok, title: "x".repeat(301) }]).success).toBe(false));
   it("rejects an empty list", () => expect(emailTasksInput.safeParse([]).success).toBe(false));
   it("rejects a bad date", () => expect(emailTasksInput.safeParse([{ ...ok, dueDate: "Friday" }]).success).toBe(false));
+});
+
+describe("multi-day tasks", () => {
+  let db: Db;
+  beforeEach(() => {
+    db = createDb(":memory:");
+  });
+
+  it("moving keeps the length and counts later moves of unfinished tasks", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-07" });
+    setDuration(db, t.id, 5, false, "2026-12-07");
+    expect(updateTask(db, t.id, { scheduledFor: "2026-12-11" })).toMatchObject({ endDate: "2026-12-17", movedCount: 1 });
+    expect(updateTask(db, t.id, { scheduledFor: "2026-12-10" }).movedCount).toBe(1); // earlier
+    expect(updateTask(db, t.id, { scheduledFor: null })).toMatchObject({ scheduledFor: null, endDate: null });
+  });
+  it("does not count moves of a finished task, or giving a task its first day", () => {
+    const t = createTask(db, { title: "A" });
+    expect(updateTask(db, t.id, { scheduledFor: "2026-12-07" }).movedCount).toBe(0);
+    setTaskStatus(db, t.id, "done", 1);
+    expect(updateTask(db, t.id, { scheduledFor: "2026-12-08" }).movedCount).toBe(0);
+  });
+  it("saving the same start day again changes no day", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-07" });
+    updateTask(db, t.id, { endDate: "2026-12-12" }); // ends on a skipped Saturday
+    expect(updateTask(db, t.id, { title: "B", scheduledFor: "2026-12-07" })).toMatchObject({ title: "B", endDate: "2026-12-12", movedCount: 0 });
+  });
+  it("uses a new start and end day as given", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-07" });
+    setDuration(db, t.id, 5, false, "2026-12-07");
+    const days = { scheduledFor: "2026-12-09", endDate: "2026-12-10" };
+    expect(updateTask(db, t.id, days)).toMatchObject({ ...days, movedCount: 1 });
+    expect(() => updateTask(db, t.id, { scheduledFor: "2026-12-14", endDate: "2026-12-11" })).toThrow();
+    expect(() => updateTask(db, t.id, { scheduledFor: null, endDate: "2026-12-11" })).toThrow();
+  });
+  it("changing only the weekend option keeps both days", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-09" });
+    setDuration(db, t.id, 5, false, "2026-12-09");
+    expect(updateTask(db, t.id, { includeWeekends: true })).toMatchObject({ scheduledFor: "2026-12-09", endDate: "2026-12-15", includeWeekends: true });
+  });
+  it("a weekend-only range switches the weekend option on", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-12" });
+    expect(updateTask(db, t.id, { endDate: "2026-12-13" })).toMatchObject({ endDate: "2026-12-13", includeWeekends: true });
+  });
+  it("stores an end day equal to the start as a one-day task", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-12" });
+    expect(updateTask(db, t.id, { endDate: "2026-12-12" })).toMatchObject({ endDate: null, includeWeekends: false });
+  });
+  it("refuses an end day before the start, or without one", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-09" });
+    expect(() => updateTask(db, t.id, { endDate: "2026-12-08" })).toThrow();
+    expect(() => updateTask(db, createTask(db, { title: "B" }).id, { endDate: "2026-12-08" })).toThrow();
+  });
+  it("sets a duration from today when there is no start day", () => {
+    const t = createTask(db, { title: "A" });
+    expect(setDuration(db, t.id, 3, false, "2026-12-11")).toMatchObject({ scheduledFor: "2026-12-11", endDate: "2026-12-15", movedCount: 0 });
+    expect(setDuration(db, t.id, 7, true, "2026-12-14")).toMatchObject({ scheduledFor: "2026-12-11", endDate: "2026-12-17", includeWeekends: true });
+    expect(setDuration(db, t.id, 1, false, "2026-12-14")).toMatchObject({ scheduledFor: "2026-12-11", endDate: null, includeWeekends: false });
+  });
+  it("extends only the end day, and starts an unscheduled task today", () => {
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-07" });
+    setDuration(db, t.id, 5, false, "2026-12-07");
+    expect(extendTask(db, t.id, 1, "2026-12-09")).toMatchObject({ scheduledFor: "2026-12-07", endDate: "2026-12-14", movedCount: 0 });
+    expect(extendTask(db, t.id, 1, "2026-12-16")).toMatchObject({ scheduledFor: "2026-12-07", endDate: "2026-12-17", movedCount: 0 });
+    const b = createTask(db, { title: "B" });
+    expect(extendTask(db, b.id, 1, "2026-12-11")).toMatchObject({ scheduledFor: "2026-12-11", endDate: "2026-12-14" });
+  });
+  it("rejects impossible dates", () => {
+    expect(taskPatchInput.safeParse({ scheduledFor: "2026-02-31" }).success).toBe(false);
+    expect(taskPatchInput.safeParse({ endDate: "2026-02-31" }).success).toBe(false);
+    expect(taskPatchInput.safeParse({ scheduledFor: null, endDate: null, includeWeekends: true }).success).toBe(true);
+    expect(taskPatchInput.safeParse({ estimateMin: 6000 }).success).toBe(true);
+    expect(taskPatchInput.safeParse({ estimateMin: 6001 }).success).toBe(false);
+  });
 });

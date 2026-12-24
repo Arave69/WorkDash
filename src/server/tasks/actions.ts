@@ -13,6 +13,7 @@ function refresh() {
   revalidatePath("/");
   revalidatePath("/tasks");
   revalidatePath("/goals");
+  revalidatePath("/projects/[id]", "page");
 }
 
 /** Returns an error message, or null on success. */
@@ -46,6 +47,18 @@ export async function createEmailTasksAction(items: unknown): Promise<string | n
 export async function updateTaskAction(taskId: string, patch: z.input<typeof taskPatchInput>) {
   await requireSession();
   svc.updateTask(getDb(), id.parse(taskId), taskPatchInput.parse(patch));
+  refresh();
+}
+
+export async function setDurationAction(taskId: string, days: number, includeWeekends: boolean) {
+  await requireSession();
+  svc.setDuration(getDb(), id.parse(taskId), z.number().int().min(1).max(365).parse(days), z.boolean().parse(includeWeekends), todayKL());
+  refresh();
+}
+
+export async function extendTaskAction(taskId: string, days: number) {
+  await requireSession();
+  svc.extendTask(getDb(), id.parse(taskId), z.number().int().min(1).max(31).parse(days), todayKL());
   refresh();
 }
 

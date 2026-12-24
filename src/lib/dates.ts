@@ -33,3 +33,20 @@ export function addDays(date: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+
+/** True for a YYYY-MM-DD day that exists in the calendar. */
+export function isRealDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  // An impossible day such as 2026-02-31 is either invalid or rolls over to another date.
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+export function isWeekend(day: string): boolean {
+  return new Date(`${day}T12:00:00Z`).getUTCDay() % 6 === 0; // 0 = Sunday, 6 = Saturday
+}
+
+/** Midnight in Asia/Kuala_Lumpur at the start of `day`. */
+export function dayStartMs(day: string): number {
+  return Date.parse(`${day}T00:00:00+08:00`);
+}

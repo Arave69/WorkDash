@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { createDb, type Db } from "@/server/db/client";
 import { chatMessages, chatThreads, experiences, goals, labs, planItems, radarItems, resumeBullets, suggestions, tasks } from "@/server/db/schema";
 import { createGoal, deleteGoal } from "@/server/goals/service";
-import { createTask, listTasks } from "@/server/tasks/service";
+import { createTask, listTasks, setDuration } from "@/server/tasks/service";
 import { listBullets } from "@/server/resume/service";
 import { createProject, getProject, updateProject } from "@/server/projects/service";
 import { acceptSuggestion, dismissSuggestion } from "./apply";
@@ -67,6 +67,14 @@ describe("suggestion applier", () => {
     acceptSuggestion(db, s.id, 77);
     const u = db.select().from(tasks).where(eq(tasks.id, t.id)).get()!;
     expect(u).toMatchObject({ status: "done", completedAt: 77, priority: 1 });
+  });
+
+  it("task.update with a new day moves a multi-day task and keeps its length", () => {
+    const t = createTask(db, { title: "x", scheduledFor: "2026-12-07" });
+    setDuration(db, t.id, 5, false, "2026-12-07");
+    const s = add({ type: "task.update", payload: { id: t.id, scheduledFor: "2026-12-11" } });
+    expect(acceptSuggestion(db, s.id, 1)).toEqual({ status: "accepted" });
+    expect(db.select().from(tasks).get()).toMatchObject({ scheduledFor: "2026-12-11", endDate: "2026-12-17", movedCount: 1 });
   });
 
   it("experience.create adds role and its bullets in one go", () => {
