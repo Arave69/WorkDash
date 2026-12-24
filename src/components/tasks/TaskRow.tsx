@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { EllipsisIcon, ListChecksIcon, PlayIcon, SquareIcon } from "lucide-react";
 import type { TaskView } from "@/server/tasks/view";
 import { Button } from "@/components/ui/button";
@@ -11,12 +11,12 @@ import { useUndoable } from "@/lib/useUndoable";
 import { deleteTaskAction, setTaskStatusAction, startTimerAction, stopTimerAction, updateTaskAction, type TimerResult } from "@/server/tasks/actions";
 import { todayKL } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { fmtMin } from "@/lib/format";
+import { fmtClock, fmtMin } from "@/lib/format";
 import { dueClass } from "@/lib/due";
 import { progressOf } from "@/lib/progress";
 import { spanLabel, spanState } from "@/lib/span";
 import { needsStopAnswer, type StopChoice } from "@/lib/timer";
-import { AfterStop } from "./AfterStop";
+import { AfterStop, clearAfterStop, showAfterStop, useAfterStop } from "./AfterStop";
 import { StopQuestion } from "./StopQuestion";
 import { TaskEditDialog, type Option } from "./TaskEditDialog";
 import { TaskProgress } from "./TaskProgress";
@@ -31,27 +31,10 @@ function Elapsed({ since }: { since: number }) {
     return () => clearInterval(t);
   }, []);
   const s = Math.max(0, Math.floor((now - since) / 1000));
-  return (
-    <span className="font-mono text-xs text-brand tabular-nums">
-      {String(Math.floor(s / 60)).padStart(2, "0")}:{String(s % 60).padStart(2, "0")}
-    </span>
-  );
+  return <span className="font-mono text-xs text-brand tabular-nums">{fmtClock(s)}</span>;
 }
 
 const rowCls = "rounded-md border border-border bg-surface px-3 py-2 backdrop-blur-md";
-
-// Outside the row: stopping can move the row to another list, which mounts it afresh.
-const stopped = new Map<string, number | "skipped">();
-const watchers = new Set<() => void>();
-function setStopped(taskId: string, logged: number | "skipped" | null) {
-  if (logged === null) stopped.delete(taskId);
-  else stopped.set(taskId, logged);
-  watchers.forEach((w) => w());
-}
-function watch(w: () => void) {
-  watchers.add(w);
-  return () => void watchers.delete(w);
-}
 
 /** A timer action, and what to do once it has worked. */
 type Job = { run: (stop?: StopChoice) => Promise<TimerResult>; then?: (logged: number, stop?: StopChoice) => void };
@@ -59,12 +42,14 @@ type Job = { run: (stop?: StopChoice) => Promise<TimerResult>; then?: (logged: n
 export function TaskRow({ task, goals, planItems, projects, showSchedule }: { task: TaskView; goals: Option[]; planItems: Option[]; projects: Option[]; showSchedule?: boolean }) {
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
-  const [ask, setAsk] = useState<{ job: Job; title: string; startedAt: number } | null>(null);
+  const [ask, setAsk] = useState<{ title: string; startedAt: number; answer: (stop: StopChoice) => Promise<string | null> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showSteps, setShowSteps] = useState(false);
-  const afterStop = useSyncExternalStore(watch, () => stopped.get(task.id) ?? null, () => null);
+  const afterStop = useAfterStop(task.id);
   const startButton = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const deleteAnswer = useRef<StopChoice>(undefined);
   const stepsId = useId();
 
   /** Every timer action ends here. Returns the error message, if there is one. */
@@ -75,7 +60,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
     if (r.ok) {
       setAsk(null);
       job.then?.(r.logged, stop);
-    } else if ("question" in r) setAsk({ job, title: r.question.title, startedAt: r.question.startedAt });
+    } else if ("question" in r) setAsk({ title: r.question.title, startedAt: r.question.startedAt, answer: (s) => attempt(job, s) });
     else return r.error;
     return null;
   }
@@ -84,7 +69,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
   async function act(job: Job, stopping: number | null = null) {
     if (busy) return;
     setError(null);
-    if (stopping !== null && needsStopAnswer(stopping, Date.now())) setAsk({ job, title: task.title, startedAt: stopping });
+    if (stopping !== null && needsStopAnswer(stopping, Date.now())) setAsk({ title: task.title, startedAt: stopping, answer: (s) => attempt(job, s) });
     else setError(await attempt(job));
   }
 
@@ -92,11 +77,40 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
 
   const removal = useUndoable(async () => {
     let deleted = false;
-    const message = await attempt({ run: (stop) => deleteTaskAction(task.id, stop), then: () => (deleted = true) });
+    const job: Job = {
+      run: (stop) => deleteTaskAction(task.id, stop),
+      then: () => {
+        deleted = true;
+        clearAfterStop(task.id);
+      },
+    };
+    const message = await attempt(job, deleteAnswer.current);
     setError(message);
     // Throwing brings the row back: the task was not deleted.
     if (!deleted) throw new Error("Not deleted");
   });
+
+  /** The timer is not stopped here: the answer goes with the delete, so Undo leaves it running. */
+  function remove() {
+    const startedAt = task.timerStartedAt;
+    const arm = (stop?: StopChoice) => {
+      deleteAnswer.current = stop;
+      setAsk(null);
+      removal.arm();
+    };
+    setError(null);
+    if (startedAt === null) arm();
+    else if (!needsStopAnswer(startedAt, Date.now())) arm({ startedAt, at: Date.now() });
+    else
+      setAsk({
+        title: task.title,
+        startedAt,
+        answer: async (stop) => {
+          arm(stop);
+          return null;
+        },
+      });
+  }
   const done = task.status === "done";
   const running = task.timerStartedAt != null;
   const today = todayKL();
@@ -171,8 +185,8 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
               variant="ghost"
               onClick={() =>
                 void (running
-                  ? act({ ...stopJob, then: (logged, stop) => setStopped(task.id, stop?.at === null ? "skipped" : logged) }, task.timerStartedAt)
-                  : act({ run: (stop) => startTimerAction(task.id, stop), then: () => setStopped(task.id, null) }))
+                  ? act({ ...stopJob, then: (logged, stop) => showAfterStop(task, stop?.at === null ? "skipped" : logged) }, task.timerStartedAt)
+                  : act({ run: (stop) => startTimerAction(task.id, stop), then: () => clearAfterStop(task.id) }))
               }
             >
               {running ? <SquareIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
@@ -186,7 +200,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
           {/* Not modal: the Edit item opens a dialog, and a modal menu would leave the page inert. */}
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button autoFocus={removal.restored} size="icon-sm" variant="ghost" aria-label={`More actions for "${task.title}"`}>
+              <Button ref={moreButton} autoFocus={removal.restored} size="icon-sm" variant="ghost" aria-label={`More actions for "${task.title}"`}>
                 <EllipsisIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -198,7 +212,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
-                onSelect={() => (running ? void act({ ...stopJob, then: removal.arm }, task.timerStartedAt) : removal.arm())}
+                onSelect={remove}
               >
                 Delete
               </DropdownMenuItem>
@@ -212,13 +226,13 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
           {error}
         </p>
       )}
-      {afterStop !== null && (
+      {afterStop && (
         <AfterStop
           task={task}
-          logged={afterStop}
+          stop={afterStop}
           onClose={() => {
             startButton.current?.focus();
-            setStopped(task.id, null);
+            clearAfterStop(task.id);
           }}
         />
       )}
@@ -228,9 +242,11 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
           title={ask.title}
           startedAt={ask.startedAt}
           open
-          onOpenChange={(o) => !o && setAsk(null)}
+          returnTo={moreButton}
+          // Closing while an answer is on its way would lose a refusal.
+          onOpenChange={(o) => !o && !busy && setAsk(null)}
           onAnswer={async (stop) => {
-            const message = await attempt(ask.job, stop);
+            const message = await ask.answer(stop);
             if (message) throw new Error(message);
           }}
         />

@@ -14,6 +14,9 @@ export const stepError = (action: Promise<string | null>) => action.catch(() => 
 export function TaskSteps({ task, id }: { task: TaskView; id: string }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Kept per step, so that another step action succeeding does not hide a refused rename.
+  const [renameErrors, setRenameErrors] = useState<Record<string, string | null>>({});
+  const setRenameError = (stepId: string, message: string | null) => setRenameErrors((all) => ({ ...all, [stepId]: message }));
   const adding = useRef(false);
   const addField = useRef<HTMLInputElement>(null);
   const refocus = useRef<HTMLElement>(null);
@@ -46,13 +49,15 @@ export function TaskSteps({ task, id }: { task: TaskView; id: string }) {
         {task.steps.map((s, i) => {
           const move = (dir: "up" | "down", button: HTMLElement) => {
             refocus.current = button;
-            void run(moveStepAction(s.id, dir));
+            void run(moveStepAction(s.id, dir)).then((ok) => {
+              if (!ok) refocus.current = null;
+            });
           };
           const rename = (el: HTMLInputElement) => {
-            if (el.value.trim() !== s.text) void run(renameStepAction(s.id, el.value));
+            if (el.value.trim() !== s.text) void stepError(renameStepAction(s.id, el.value)).then((message) => setRenameError(s.id, message));
           };
           return (
-            <li key={s.id} className="touch-targets flex items-center gap-1.5">
+            <li key={s.id} className="touch-targets flex flex-wrap items-center gap-1.5">
               <Checkbox
                 checked={s.doneAt !== null}
                 aria-label={`Step "${s.text}" done`}
@@ -62,10 +67,15 @@ export function TaskSteps({ task, id }: { task: TaskView; id: string }) {
                 aria-label={`Step ${i + 1} text`}
                 defaultValue={s.text}
                 maxLength={200}
+                className="flex-1"
+                onChange={() => setRenameError(s.id, null)}
                 onBlur={(e) => rename(e.currentTarget)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") rename(e.currentTarget);
-                  if (e.key === "Escape") e.currentTarget.value = s.text;
+                  if (e.key === "Escape") {
+                    e.currentTarget.value = s.text;
+                    setRenameError(s.id, null);
+                  }
                 }}
               />
               {/* aria-disabled, not disabled: a step moved to the end must keep focus on its button. */}
@@ -80,11 +90,18 @@ export function TaskSteps({ task, id }: { task: TaskView; id: string }) {
                 variant="ghost"
                 aria-label={`Delete step "${s.text}"`}
                 onClick={async () => {
-                  if (await run(deleteStepAction(s.id))) addField.current?.focus();
+                  if (!(await run(deleteStepAction(s.id)))) return;
+                  setRenameError(s.id, null);
+                  addField.current?.focus();
                 }}
               >
                 <Trash2Icon />
               </Button>
+              {renameErrors[s.id] && (
+                <p role="alert" className="basis-full text-xs text-danger">
+                  {renameErrors[s.id]}
+                </p>
+              )}
             </li>
           );
         })}

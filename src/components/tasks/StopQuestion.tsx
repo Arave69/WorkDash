@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,8 @@ type Props = {
   onOpenChange: (o: boolean) => void;
   /** Rejects with the message to show when the answer is refused. */
   onAnswer: (stop: StopChoice) => Promise<void>;
+  /** Takes focus on close when whatever opened the question is gone, such as a menu item. */
+  returnTo?: RefObject<HTMLElement | null>;
 };
 
 const fmtStart = new Intl.DateTimeFormat("en-MY", {
@@ -27,7 +29,7 @@ const fmtStart = new Intl.DateTimeFormat("en-MY", {
 });
 
 /** Asked before a long or forgotten timer is saved. Closing it changes nothing. */
-export function StopQuestion({ open, onOpenChange, ...props }: Props) {
+export function StopQuestion({ open, onOpenChange, returnTo, ...props }: Props) {
   const opener = useRef<HTMLElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -36,7 +38,9 @@ export function StopQuestion({ open, onOpenChange, ...props }: Props) {
         // There is no trigger to return to. Focus that something else already took stays there.
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          if (document.activeElement === document.body) opener.current?.focus();
+          if (document.activeElement !== document.body) return;
+          const el = opener.current;
+          (el?.isConnected && el !== document.body ? el : returnTo?.current)?.focus();
         }}
       >
         <Question key={props.startedAt} {...props} />
@@ -78,18 +82,16 @@ function Question({ title, startedAt, onAnswer }: Pick<Props, "title" | "started
           {title} · started {fmtStart.format(startedAt)}
         </DialogDescription>
       </DialogHeader>
-      <Button type="button" onClick={() => void answer(Date.now())}>
-        Just now
-      </Button>
       <form onSubmit={submit} noValidate className="grid gap-2">
         <Label className="grid gap-1 text-xs text-text-muted">
-          Or at this time (Kuala Lumpur)
+          Stopped at (Kuala Lumpur)
           <Input type="datetime-local" min={klInput(startedAt)} max={klInput(openedAt)} value={value} onChange={(e) => setValue(e.target.value)} />
         </Label>
-        <Button type="submit" variant="outline">
-          Use this time
-        </Button>
+        <Button type="submit">Use this time</Button>
       </form>
+      <Button type="button" variant="secondary" onClick={() => void answer(Date.now())}>
+        Just now
+      </Button>
       <Button type="button" variant="ghost" onClick={() => void answer(null)}>
         Don&rsquo;t log this time
       </Button>

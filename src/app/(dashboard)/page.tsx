@@ -13,6 +13,7 @@ import { growthCounts, labCounts } from "@/server/today/stats";
 import { todayKL } from "@/lib/dates";
 import { HudPanel } from "@/components/ui/hud-panel";
 import { QuickAdd } from "@/components/tasks/QuickAdd";
+import { OrphanAfterStops } from "@/components/tasks/AfterStop";
 import { TaskList } from "@/components/tasks/TaskList";
 import { DayStrip } from "@/components/today/DayStrip";
 import { KpiTiles } from "@/components/today/KpiTiles";
@@ -32,6 +33,8 @@ export default function TodayPage() {
   const shownIds = new Set(shown.map((t) => t.id));
   const earlier = listUnfinishedBefore(db, today).filter((t) => !shownIds.has(t.id));
   const history = dayHistory(db, today, 30);
+  const earlierOpen = earlier.length <= 5;
+  const visibleIds = [...shown, ...(earlierOpen ? earlier : [])].map((t) => t.id);
 
   return (
     <div className="space-y-4">
@@ -46,9 +49,10 @@ export default function TodayPage() {
           <HudPanel title="Today's tasks" icon={ListChecksIcon} index={4} className="min-w-0 @xl:col-span-2 @4xl:row-span-3">
             <div className="space-y-4">
               <QuickAdd scheduleToday />
+              <OrphanAfterStops visibleIds={visibleIds} />
               <TaskList tasks={withDetails(db, shown, today)} goals={goals} planItems={planItems} projects={projects} empty="Nothing planned yet. Add your first task above." />
               {earlier.length > 0 && (
-                <details open={earlier.length <= 5} className="hud-details group border-t border-border pt-4">
+                <details open={earlierOpen} className="hud-details group border-t border-border pt-4">
                   <summary className="mb-3 flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-warning">
                     <ChevronRightIcon aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
                     Unfinished from earlier days · {earlier.length}
