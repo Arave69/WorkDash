@@ -322,10 +322,6 @@
     .touch-targets :is(button:not([role="checkbox"]), select, a) {
       min-height: 44px;
     }
-    /* A checkbox stays square; its invisible ::after grows to 44px instead. */
-    .touch-targets [role="checkbox"]::after {
-      inset: -14px;
-    }
   }
   /* A strip inside a panel adds nothing: the panel already backs the text. */
   .hud-panel .hud-strip {

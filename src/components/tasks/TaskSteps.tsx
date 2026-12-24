@@ -59,6 +59,8 @@ export function TaskSteps({ task, id }: { task: TaskView; id: string }) {
           return (
             <li key={s.id} className="touch-targets flex flex-wrap items-center gap-1.5">
               <Checkbox
+                // 44px tap area on touch (15px from inside the 1px border), and a margin so it stops short of the text field.
+                className="pointer-coarse:mr-2 pointer-coarse:after:-inset-x-[15px] pointer-coarse:after:-inset-y-[15px]"
                 checked={s.doneAt !== null}
                 aria-label={`Step "${s.text}" done`}
                 onCheckedChange={(v) => void run(setStepDoneAction(s.id, v === true))}
