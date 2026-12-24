@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
-import fs from "node:fs";
-import path from "node:path";
 import { eq } from "drizzle-orm";
 import { createDb } from "./client";
+import { count, migrateTo, runMigration, type Sqlite } from "./migration-helpers";
 import {
   goals,
   projectEntries,
@@ -17,32 +16,6 @@ import {
   tags,
   tasks,
 } from "./schema";
-
-type Sqlite = InstanceType<typeof Database>;
-
-const DIR = path.join(process.cwd(), "drizzle");
-const journal = JSON.parse(fs.readFileSync(path.join(DIR, "meta/_journal.json"), "utf8")) as {
-  entries: { tag: string }[];
-};
-const migrationTags = journal.entries.map((e) => e.tag);
-
-/** Full tag for a prefix like "0003"; throws if that migration does not exist yet. */
-function fullTag(prefix: string) {
-  const tag = migrationTags.find((t) => t.startsWith(prefix));
-  if (!tag) throw new Error(`No migration ${prefix}`);
-  return tag;
-}
-
-function runMigration(sqlite: Sqlite, prefix: string) {
-  const sql = fs.readFileSync(path.join(DIR, `${fullTag(prefix)}.sql`), "utf8");
-  for (const stmt of sql.split("--> statement-breakpoint")) if (stmt.trim()) sqlite.exec(stmt);
-}
-
-/** Run every migration up to and including `lastTag`. */
-function migrateTo(sqlite: Sqlite, lastTag: string) {
-  const last = migrationTags.indexOf(fullTag(lastTag));
-  for (const tag of migrationTags.slice(0, last + 1)) runMigration(sqlite, tag);
-}
 
 function freshDb() {
   const sqlite = new Database(":memory:");
@@ -59,9 +32,6 @@ function seedSuggestion(sqlite: Sqlite, id: string, type: string, payload: objec
     .prepare("INSERT INTO suggestions (id, message_id, type, payload, created_at, updated_at) VALUES (?, 'm1', ?, ?, ?, ?)")
     .run(id, type, JSON.stringify({ type, payload }), NOW, NOW);
 }
-
-const count = (sqlite: Sqlite, table: string) =>
-  (sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
 
 describe("projects migration", () => {
   it("moves project plan items into projects, keeping ids", () => {
