@@ -1,11 +1,11 @@
-import { and, asc, between, eq, gte, isNotNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, gte, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
 import { tasks, workLog, type Task } from "@/server/db/schema";
-import { addDays, isPlanDate } from "@/lib/dates";
+import { isPlanDate, isWeekend } from "@/lib/dates";
 import { countDays, endFor, extendSpan, moveSpan } from "@/lib/span";
 import { needsStopAnswer, type StopChoice } from "@/lib/timer";
 import type { z } from "zod";
-import { loggedByTask, stopAndLog } from "./log";
+import { stopAndLog } from "./log";
 import type { emailTasksInput } from "./schemas";
 
 export type TaskStatus = Task["status"];
@@ -147,6 +147,10 @@ export function deleteTask(db: Db, id: string, nowMs: number, stop?: StopChoice)
 
 const STATUS_ORDER = sql`case ${tasks.status} when 'in_progress' then 0 when 'todo' then 1 else 2 end`;
 
+/**
+ * Only for Claude's background summary (context.ts). The app itself uses day.ts.
+ * It keeps the old rule on purpose: Claude must not receive more until the privacy fixes in part 3 are done.
+ */
 export function listTasksForDay(db: Db, date: string): Task[] {
   return db
     .select()
@@ -156,22 +160,26 @@ export function listTasksForDay(db: Db, date: string): Task[] {
     .all();
 }
 
-/** Not-done tasks scheduled before `date`, oldest first: work to carry over. */
+/** Not-done one-day tasks scheduled before `date`, oldest first: work to carry over. A multi-day task stays in the day's plan instead. */
 export function listUnfinishedBefore(db: Db, date: string): Task[] {
   return db
     .select()
     .from(tasks)
-    .where(and(lt(tasks.scheduledFor, date), ne(tasks.status, "done")))
+    .where(and(lt(tasks.scheduledFor, date), isNull(tasks.endDate), ne(tasks.status, "done")))
     .orderBy(asc(tasks.scheduledFor), asc(tasks.priority), asc(tasks.createdAt))
     .all();
 }
 
-/** Not-done tasks that need attention by `date`: scheduled for it or earlier, or due by it. */
+/**
+ * Not-done tasks that need attention by `date`: scheduled for it or earlier, or due by it.
+ * On a weekend, a multi-day task that skips weekends counts only when it is due.
+ */
 export function countOpenToday(db: Db, date: string): number {
+  const onThisDay = isWeekend(date) ? or(isNull(tasks.endDate), eq(tasks.includeWeekends, true)) : undefined;
   return db
     .select({ n: sql<number>`count(*)` })
     .from(tasks)
-    .where(and(ne(tasks.status, "done"), or(lte(tasks.scheduledFor, date), lte(tasks.dueDate, date))))
+    .where(and(ne(tasks.status, "done"), or(and(lte(tasks.scheduledFor, date), onThisDay), lte(tasks.dueDate, date))))
     .get()!.n;
 }
 
@@ -184,14 +192,19 @@ export function countOverdue(db: Db, date: string): number {
     .get()!.n;
 }
 
-/** `range` keeps tasks scheduled or due within [from, to] (YYYY-MM-DD, inclusive). */
+/** `range` keeps tasks with a planned day or the due date within [from, to] (YYYY-MM-DD, inclusive). */
 export function listTasks(db: Db, filter: { status?: TaskStatus; goalId?: string; range?: [string, string] } = {}): Task[] {
   const where: SQL[] = [];
   if (filter.status) where.push(eq(tasks.status, filter.status));
   if (filter.goalId) where.push(eq(tasks.goalId, filter.goalId));
   if (filter.range) {
     const [from, to] = filter.range;
-    where.push(or(between(tasks.scheduledFor, from, to), between(tasks.dueDate, from, to))!);
+    where.push(
+      or(
+        and(lte(tasks.scheduledFor, to), gte(sql`coalesce(${tasks.endDate}, ${tasks.scheduledFor})`, from)),
+        between(tasks.dueDate, from, to),
+      )!,
+    );
   }
   return db
     .select()
@@ -199,37 +212,4 @@ export function listTasks(db: Db, filter: { status?: TaskStatus; goalId?: string
     .where(and(...where))
     .orderBy(STATUS_ORDER, asc(tasks.priority), asc(tasks.createdAt))
     .all();
-}
-
-export function dailyStats(db: Db, date: string) {
-  const day = listTasksForDay(db, date);
-  const done = day.filter((t) => t.status === "done").length;
-  const logged = loggedByTask(db);
-  return {
-    done,
-    total: day.length,
-    completionPct: day.length ? Math.round((done / day.length) * 100) : 0,
-    estimateMin: day.reduce((s, t) => s + (t.estimateMin ?? 0), 0),
-    actualMin: day.reduce((s, t) => s + t.actualMin + (logged.get(t.id) ?? 0), 0),
-  };
-}
-
-export function completionHistory(db: Db, endDate: string, days = 7): { date: string; done: number; total: number }[] {
-  const start = addDays(endDate, -(days - 1));
-  const rows = db
-    .select({
-      date: tasks.scheduledFor,
-      total: sql<number>`count(*)`,
-      done: sql<number>`sum(case when ${tasks.status} = 'done' then 1 else 0 end)`,
-    })
-    .from(tasks)
-    .where(and(gte(tasks.scheduledFor, start), lte(tasks.scheduledFor, endDate)))
-    .groupBy(tasks.scheduledFor)
-    .all();
-  const byDate = new Map(rows.map((r) => [r.date, r]));
-  return Array.from({ length: days }, (_, i) => {
-    const date = addDays(start, i);
-    const r = byDate.get(date);
-    return { date, done: Number(r?.done ?? 0), total: Number(r?.total ?? 0) };
-  });
 }

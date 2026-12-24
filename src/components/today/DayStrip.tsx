@@ -2,11 +2,11 @@ import { SunIcon } from "lucide-react";
 import { PageTitle } from "@/components/ui/page-title";
 import { cn } from "@/lib/utils";
 
-type Stats = { done: number; total: number; completionPct: number };
+type Stats = { total: number; completionPct: number };
 
 /** Page header for Today: how far along the day's plan is. The numbers behind it are in the KPI tiles below. */
-export function DayStrip({ done, total, completionPct }: Stats) {
-  const complete = total > 0 && done === total;
+export function DayStrip({ total, completionPct }: Stats) {
+  const complete = completionPct === 100;
   return (
     <div className="hud-strip flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
       <PageTitle icon={SunIcon}>Today</PageTitle>

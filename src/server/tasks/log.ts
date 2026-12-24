@@ -86,9 +86,9 @@ export function listLog(db: Db, taskId: string): WorkLog[] {
   return db.select().from(workLog).where(eq(workLog.taskId, taskId)).orderBy(desc(workLog.day), desc(workLog.createdAt)).all();
 }
 
-/** All logged minutes, deleted tasks included. */
-export function totalLogged(db: Db): number {
-  return db.select({ n: sql<number>`coalesce(sum(${workLog.minutes}), 0)` }).from(workLog).get()!.n;
+/** All logged minutes, or those of one day. Deleted tasks included. */
+export function totalLogged(db: Db, day?: string): number {
+  return db.select({ n: sql<number>`coalesce(sum(${workLog.minutes}), 0)` }).from(workLog).where(day ? eq(workLog.day, day) : undefined).get()!.n;
 }
 
 /** Logged minutes per task id, for days `from` to `to` inclusive. Time of deleted tasks is left out. */

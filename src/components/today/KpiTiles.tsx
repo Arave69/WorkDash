@@ -18,7 +18,7 @@ export function KpiTiles({ stats, overdue, index = 0 }: { stats: Stats; overdue:
       icon: TimerIcon,
       value: actualMin,
       format: "min" as const,
-      sub: over ? `${fmtMin(actualMin - estimateMin)} over the ${fmtMin(estimateMin)} plan` : estimateMin ? `of ${fmtMin(estimateMin)} planned` : "Logged on today's tasks",
+      sub: over ? `${fmtMin(actualMin - estimateMin)} over the ${fmtMin(estimateMin)} plan` : estimateMin ? `of ${fmtMin(estimateMin)} planned` : "Logged today",
       warn: over,
     },
     { label: "Overdue", icon: CalendarClockIcon, value: overdue, sub: overdue ? "Past their due date" : "Nothing past due", danger: overdue > 0 },

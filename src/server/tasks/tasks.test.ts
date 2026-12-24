@@ -6,12 +6,10 @@ import { listLog } from "./log";
 import { parseQuickAdd } from "./quickAdd";
 import { dateInput, emailTasksInput, taskPatchInput } from "./schemas";
 import {
-  completionHistory,
   countOpenToday,
   countOverdue,
   createEmailTasks,
   createTask,
-  dailyStats,
   deleteTask,
   extendTask,
   listTasks,
@@ -94,17 +92,6 @@ describe("task service", () => {
     expect(listLog(db, t.id).map((l) => l.minutes)).toEqual([10]);
   });
 
-  it("computes daily stats", () => {
-    const day = "2026-12-02";
-    const a = createTask(db, { title: "A", scheduledFor: day, estimateMin: 30 });
-    createTask(db, { title: "B", scheduledFor: day, estimateMin: 60 });
-    createTask(db, { title: "C", scheduledFor: day });
-    createTask(db, { title: "other day", scheduledFor: "2026-12-01", estimateMin: 999 });
-    startTimer(db, a.id, 0);
-    setTaskStatus(db, a.id, "done", 20 * MIN);
-    expect(dailyStats(db, day)).toEqual({ done: 1, total: 3, completionPct: 33, estimateMin: 90, actualMin: 20 });
-  });
-
   it("lists in_progress first, then todo by priority, then done", () => {
     const day = "2026-12-02";
     const done = createTask(db, { title: "done", scheduledFor: day, priority: 1 });
@@ -114,17 +101,6 @@ describe("task service", () => {
     const wip = createTask(db, { title: "wip", scheduledFor: day, priority: 3 });
     startTimer(db, wip.id, 0);
     expect(listTasksForDay(db, day).map((t) => t.title)).toEqual(["wip", "high", "low", "done"]);
-  });
-
-  it("returns a zero-filled 7-day history, oldest first", () => {
-    const t = createTask(db, { title: "A", scheduledFor: "2026-12-02" });
-    setTaskStatus(db, t.id, "done", 1);
-    createTask(db, { title: "B", scheduledFor: "2026-11-30" });
-    const h = completionHistory(db, "2026-12-02");
-    expect(h).toHaveLength(7);
-    expect(h[0]).toEqual({ date: "2026-11-26", done: 0, total: 0 });
-    expect(h[4]).toEqual({ date: "2026-11-30", done: 0, total: 1 });
-    expect(h[6]).toEqual({ date: "2026-12-02", done: 1, total: 1 });
   });
 });
 
@@ -138,6 +114,17 @@ describe("listTasks range", () => {
     const got = listTasks(db, { range: ["2026-12-07", "2026-12-13"] }).map((t) => t.title).sort();
     expect(got).toEqual(["due in", "scheduled in"]);
   });
+  it("keeps a multi-day task whose days overlap the range", () => {
+    const db = createDb(":memory:");
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-04" });
+    setDuration(db, t.id, 7, false, "2026-12-04"); // Friday 4 to Monday 14
+    const found = (from: string, to: string) => listTasks(db, { range: [from, to] }).length;
+    expect(found("2026-12-07", "2026-12-13")).toBe(1); // inside the task
+    expect(found("2026-12-01", "2026-12-04")).toBe(1);
+    expect(found("2026-12-14", "2026-12-20")).toBe(1);
+    expect(found("2026-12-01", "2026-12-03")).toBe(0);
+    expect(found("2026-12-15", "2026-12-20")).toBe(0);
+  });
 });
 
 describe("listUnfinishedBefore", () => {
@@ -149,6 +136,8 @@ describe("listUnfinishedBefore", () => {
     setTaskStatus(db, done.id, "done", 1);
     createTask(db, { title: "today", scheduledFor: "2026-12-07" });
     createTask(db, { title: "backlog" });
+    const week = createTask(db, { title: "multi-day", scheduledFor: "2026-12-04" });
+    setDuration(db, week.id, 5, false, "2026-12-04");
     expect(listUnfinishedBefore(db, "2026-12-07").map((t) => t.title)).toEqual(["last week", "yesterday"]);
   });
 });
@@ -165,6 +154,17 @@ describe("countOpenToday", () => {
     const done = createTask(db, { title: "done today", scheduledFor: "2026-12-07" });
     setTaskStatus(db, done.id, "done", 1);
     expect(countOpenToday(db, "2026-12-07")).toBe(4);
+  });
+  it("skips a multi-day task on a weekend it does not include", () => {
+    const db = createDb(":memory:");
+    const t = createTask(db, { title: "A", scheduledFor: "2026-12-10" });
+    setDuration(db, t.id, 5, false, "2026-12-10");
+    const open = () => ["2026-12-09", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-21"].map((d) => countOpenToday(db, d));
+    expect(open()).toEqual([0, 1, 0, 0, 1, 1]);
+    updateTask(db, t.id, { includeWeekends: true });
+    expect(open()).toEqual([0, 1, 1, 1, 1, 1]);
+    updateTask(db, t.id, { includeWeekends: false, dueDate: "2026-12-13" }); // due that Sunday
+    expect(open()).toEqual([0, 1, 0, 1, 1, 1]);
   });
 });
 

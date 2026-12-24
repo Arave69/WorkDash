@@ -138,7 +138,7 @@ export function TrendChart({ days }: { days: Day[] }) {
           </div>
         )}
         <p aria-live="polite" className="sr-only">
-          {h && `${longDay(h)}: ${h.done} done of ${h.total} planned`}
+          {h && `${longDay(h)}: ${h.done} done · ${h.total} planned`}
         </p>
       </div>
       <details className="hud-details group mt-2">
