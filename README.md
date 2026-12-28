@@ -4,13 +4,18 @@ A personal, local-only dashboard for daily work, goals, skill growth and resume 
 
 Design: [docs/superpowers/specs/2026-12-02-command-center-design.md](docs/superpowers/specs/2026-12-02-command-center-design.md)
 
-## What works now (Phases 1–3)
+## What works now
 
 - **Today**: quick-add tasks (end with `~30m`, `~1.5h` or `~1h30m` to set an estimate), see how much of the day's plan is done, a 7-day chart and a goals snapshot. A task that lasts several days stays on Today ("Day 3 of 5") until it is finished.
+- **Morning plan**: until the day is planned, Today opens with what is left from earlier days, what is already on today, what is due soon, and the day's total estimate. **Start my day** closes it; **Plan** opens it again.
+- **Wrap up**: a page for the day with the work done and its time, learnings and results, and then short advice worked out on this laptop, without Claude. Today's wrap-up also asks what to do with each unfinished task (a task over several days only from its last day). Any earlier day can be wrapped up or corrected later.
+- **Log**: a week or month at a time, with hours per project, and a search over task titles, notes and links.
+- **Notes**: add a learning or result from a task, from Today or on a day's page. A note without a project stays in the Log and is never sent to Claude. A note on a project becomes a project entry: if the project is visible to Claude, the text (not the link) can be sent when you use **Ask Claude**, **Draft outcomes** (learnings) or **Draft resume bullets** (results) on that project. The chat's own summary does not include notes.
+- **Projects**: a project can be marked personal. Deleting a project can keep its learnings and results in the Log.
 - **Tasks**: backlog with status filters. Click a task's estimate, time or day to change only that; duration and the full edit form are in the "…" menu.
 - **Steps and progress**: split a task into steps as they become clear. The row shows finished steps, or logged time against the estimate when there are no steps.
 - **Work log**: one timer runs at a time. Stopping it saves the time to that day, then asks what you finished and what is next. A timer that ran for more than 3 hours or started on another day first asks when you stopped. Time can be added or corrected by hand.
-- **"Still working?"**: a reminder appears when a timer reaches the task's estimate, or after an hour without one, and then every hour. Turn it off, or turn on Windows notifications, under **Reminders** on Today.
+- **"Still working?"**: a reminder appears when a timer reaches the task's estimate, or after an hour without one, and then every hour. On working days there are also reminders to plan the day (from 09:00) and to wrap it up (from 17:30). Change the times, switch reminders off, or turn on Windows notifications under **Reminders** on Today.
 - **Goals**: short- and long-term goals, linked tasks, automatic or manual progress.
 - **Growth**: skills, certifications, projects and achievements. A done item has **Draft resume bullet**, which asks Claude for 2–3 bullets.
 - **Resume**: profile, roles with sortable bullets, education, done certifications and skills pulled from Growth, copy as plain text. **Import resume** reads a PDF or DOCX (up to 5 MB, text-based, not scanned) on this laptop and asks Claude to turn it into role and bullet cards.
