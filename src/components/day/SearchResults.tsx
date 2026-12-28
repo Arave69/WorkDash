@@ -11,7 +11,7 @@ export function SearchResults({ q, hits }: { q: string; hits: Hit[] }) {
   return (
     <HudPanel title="Search results" icon={SearchIcon} tag={hits.length} index={1}>
       {hits.length === SEARCH_LIMIT && (
-        <p className="mb-2 text-sm text-text-muted">Showing {SEARCH_LIMIT} results, the most there can be. Search for something longer to see the rest.</p>
+        <p className="mb-2 text-sm text-text-muted">Showing {SEARCH_LIMIT} results, the most there can be. There may be more: search for something longer.</p>
       )}
       {hits.length ? (
         <ul className="touch-targets space-y-2">

@@ -39,7 +39,7 @@ export function RangeView({ log, today, projects }: { log: RangeLog; today: stri
         {log.projects.length ? (
           <ul className="space-y-2">
             {log.projects.map((p) => (
-              <li key={p.id ?? `name:${p.name}`} className="space-y-1">
+              <li key={JSON.stringify([p.id, p.name])} className="space-y-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="min-w-0 break-words">{p.name ?? "No project"}</span>
                   {p.personal && <span className="rounded-full border border-border px-2 py-0.5 text-xs text-text-muted">Personal</span>}
@@ -77,11 +77,11 @@ export function RangeView({ log, today, projects }: { log: RangeLog; today: stri
       </HudPanel>
 
       <HudPanel title="Learned or researched" icon={BookOpenIcon} index={3}>
-        {log.learnings.length ? <NoteList notes={log.learnings} projects={projects} /> : <Empty>No learnings.</Empty>}
+        {log.learnings.length ? <NoteList notes={log.learnings} projects={projects} showDay /> : <Empty>No learnings.</Empty>}
       </HudPanel>
 
       <HudPanel title="Results worth keeping" icon={TrophyIcon} index={4}>
-        {log.results.length ? <NoteList notes={log.results} projects={projects} /> : <Empty>No results.</Empty>}
+        {log.results.length ? <NoteList notes={log.results} projects={projects} showDay /> : <Empty>No results.</Empty>}
       </HudPanel>
 
       <HudPanel title="Finished tasks" icon={CheckCircle2Icon} index={5}>
