@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/server/db/client";
 import type { Task } from "@/server/db/schema";
-import { dayHistory, dayPlan, dayStats, shownToday } from "./day";
+import { dayHistory, dayPlan, dayStats, listDueSoon, openForWrap, shownToday } from "./day";
 import { addLog } from "./log";
 import { createTask, deleteTask, setDuration, setTaskStatus, startTimer, updateTask } from "./service";
 import { addStep } from "./steps";
@@ -134,4 +134,27 @@ it("returns a zero-filled 7-day history, oldest first", () => {
   expect(h[4]).toEqual({ date: "2026-11-30", done: 0, total: 1 });
   expect(h[5]).toEqual({ date: "2026-12-01", done: 0, total: 1 });
   expect(h[6]).toEqual({ date: "2026-12-02", done: 1, total: 0 });
+});
+
+it("lists tasks without a day that are due within 3 days, earliest first", () => {
+  createTask(db, { title: "in 3 days", dueDate: "2026-12-10" });
+  createTask(db, { title: "overdue", dueDate: "2026-12-01", priority: 3 });
+  createTask(db, { title: "in 4 days", dueDate: "2026-12-11" });
+  createTask(db, { title: "planned", dueDate: D, scheduledFor: "2026-12-08" });
+  createTask(db, { title: "no due date" });
+  setTaskStatus(db, createTask(db, { title: "done", dueDate: D }).id, "done", at(D, "09:00"));
+  expect(listDueSoon(db, D).map((t) => t.title)).toEqual(["overdue", "in 3 days"]);
+});
+
+it("asks at wrap-up about one-day tasks, and multi-day tasks on their last day or over", () => {
+  setDuration(db, createTask(db, { title: "week", scheduledFor: D }).id, 5, false, D);
+  createTask(db, { title: "today", scheduledFor: D });
+  createTask(db, { title: "last week", scheduledFor: "2026-12-02" });
+  createTask(db, { title: "tomorrow", scheduledFor: "2026-12-08" });
+  setTaskStatus(db, createTask(db, { title: "done", scheduledFor: D }).id, "done", at(D, "09:00"));
+  const titles = (day: string) => openForWrap(db, day).map((t) => t.title);
+  expect(titles(D)).toEqual(["last week", "today"]);
+  expect(titles("2026-12-10")).not.toContain("week");
+  expect(titles("2026-12-11")).toContain("week"); // last day
+  expect(titles("2026-12-14")).toContain("week"); // over
 });

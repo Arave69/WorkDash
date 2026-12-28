@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signSession } from "@/server/auth/session";
 import { createDb } from "@/server/db/client";
-import { dayNotes } from "@/server/db/schema";
+import { dayLogs, dayNotes } from "@/server/db/schema";
 import { addDays, todayKL } from "@/lib/dates";
+import { getMarks } from "./marks";
 import { listNotes } from "./notes";
 
 const jar = new Map<string, string>();
@@ -15,13 +16,14 @@ const db = createDb(":memory:");
 vi.mock("@/server/db/client", async (orig) => ({ ...(await orig<object>()), getDb: () => db }));
 
 const actions = await import("@/server/day/actions");
-const { createNoteAction, deleteNoteAction, updateNoteAction } = actions;
+const { createNoteAction, deleteNoteAction, finishDayAction, startDayAction, updateNoteAction } = actions;
 
 beforeEach(() => {
   jar.clear();
   db.delete(dayNotes).run();
   process.env.SESSION_SECRET = "s".repeat(32);
 });
+afterEach(() => vi.useRealTimers());
 const login = async () => jar.set("cc_session", await signSession("s".repeat(32), Date.now()));
 
 describe("signed out", () => {
@@ -62,5 +64,28 @@ describe("note actions", () => {
     expect(listNotes(db)).toEqual(before);
     expect(await updateNoteAction("gone", { text: "x" })).toBe("Note not found");
     expect(await deleteNoteAction("gone")).toBe("Note not found");
+  });
+});
+
+describe("day marks", () => {
+  const D = "2026-12-07";
+  const NOW = Date.parse("2026-12-08T00:05:00+08:00");
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    db.delete(dayLogs).run();
+    await login();
+  });
+
+  it("mark the day on the page, also just after midnight", async () => {
+    expect(await startDayAction(D)).toBeNull();
+    expect(getMarks(db, D)).toEqual({ plannedAt: NOW, wrappedAt: null });
+    expect(getMarks(db, "2026-12-08")).toEqual({ plannedAt: null, wrappedAt: null });
+    expect(await finishDayAction(D)).toBeNull();
+    expect(getMarks(db, D)).toEqual({ plannedAt: NOW, wrappedAt: NOW });
+  });
+  it("return a message and write nothing for a day after today", async () => {
+    expect(await finishDayAction("2026-12-09")).toEqual(expect.any(String));
+    expect(await startDayAction("2026-12-09")).toEqual(expect.any(String));
+    expect(db.select().from(dayLogs).all()).toEqual([]);
   });
 });
