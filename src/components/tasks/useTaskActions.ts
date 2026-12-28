@@ -19,16 +19,21 @@ export function useTaskActions(task: TaskView) {
   const [busy, setBusy] = useState(false);
   const deleteAnswer = useRef<StopChoice>(undefined);
 
-  /** A change to the day or duration made straight from a menu. */
+  const saving = useRef(0);
+
+  /** A change to the day or duration made straight from a menu or a button. */
   async function change(action: Promise<void>) {
+    saving.current++;
     setError(null);
     setError(await stepError(action.then(() => null)));
+    saving.current--;
     // The control that was used can be gone once the row shows the change.
     keepFocus(task.id);
   }
   const move = (scheduledFor: string | null) => void change(updateTaskAction(task.id, { scheduledFor }));
 
-  const extend = (days: number) => void change(extendTaskAction(task.id, days));
+  // Extending adds days each time, so a double click must not send it twice. A day choice sets the same day again.
+  const extend = (days: number) => void (saving.current || change(extendTaskAction(task.id, days)));
 
   /** Every timer action ends here. Returns the error message, if there is one. */
   async function attempt(job: Job, stop?: StopChoice): Promise<string | null> {
