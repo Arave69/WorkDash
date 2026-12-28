@@ -3,7 +3,7 @@ import { createDb, type Db } from "@/server/db/client";
 import { dayNotes, projectEntries, workLog } from "@/server/db/schema";
 import { addEntry, createProject, deleteProject, getProject, updateProject } from "@/server/projects/service";
 import { addLog } from "@/server/tasks/log";
-import { createTask, updateTask } from "@/server/tasks/service";
+import { createTask, deleteTask, updateTask } from "@/server/tasks/service";
 import { createNote, deleteNote, listNotes, updateNote } from "./notes";
 
 const at = (day: string, hm: string) => Date.parse(`${day}T${hm}:00+08:00`);
@@ -56,6 +56,15 @@ describe("notes", () => {
     expect(() => updateNote(db, n.id, { projectId: "gone" })).toThrow("not found");
     expect(listNotes(db)).toEqual([n]);
   });
+  it("keeps its task, and is saved without one when the task is gone", () => {
+    const t = createTask(db, { title: "A" });
+    const add = () => createNote(db, { day: D, kind: "learning", text: "L", url: null, projectId: null, taskId: t.id });
+    add();
+    expect(db.select().from(dayNotes).all()).toMatchObject([{ taskId: t.id }]);
+    deleteTask(db, t.id, 0);
+    add();
+    expect(db.select().from(dayNotes).all()).toMatchObject([{ taskId: null }, { taskId: null }]);
+  });
   it("lists the newest day first, then the newest note, and deletes from either table", () => {
     const p = createProject(db, { name: "ETL" });
     const add = (day: string, text: string, projectId: string | null) => createNote(db, { day, kind: "learning", text, url: null, projectId, taskId: null });
@@ -88,6 +97,16 @@ describe("deleting a project", () => {
     updateTask(db, t.id, { projectId: q.id });
     deleteProject(db, q.id, false);
     expect(db.select().from(workLog).all()).toMatchObject([{ projectId: null, projectName: null }]);
+  });
+  it("keeps the old name on logged time until the task gets another project", () => {
+    const [p, q] = ["ETL", "BI"].map((name) => createProject(db, { name }));
+    const t = createTask(db, { title: "A", projectId: p.id });
+    addLog(db, t.id, { day: D, minutes: 30 });
+    deleteProject(db, p.id, true);
+    updateTask(db, t.id, { title: "B" });
+    expect(db.select().from(workLog).all()).toMatchObject([{ title: "B", projectId: null, projectName: "ETL" }]);
+    updateTask(db, t.id, { projectId: q.id });
+    expect(db.select().from(workLog).all()).toMatchObject([{ title: "B", projectId: q.id, projectName: null }]);
   });
   it("keeps the id, the added day and the project's name as it was at the end", () => {
     const p = createProject(db, { name: "Old name" });

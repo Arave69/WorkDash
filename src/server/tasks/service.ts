@@ -88,8 +88,10 @@ export function updateTask(db: Db, id: string, patch: TaskPatch): Task {
   return db.transaction(() => {
     const before = get(db, id);
     const t = save(db, id, { ...patch, ...dayColumns(before, patch) });
-    if (t.title !== before.title || t.projectId !== before.projectId) {
-      db.update(workLog).set({ title: t.title, projectId: t.projectId }).where(eq(workLog.taskId, id)).run();
+    const moved = t.projectId !== before.projectId;
+    if (moved || t.title !== before.title) {
+      // A kept name belongs to the deleted project the time was moved away from.
+      db.update(workLog).set({ title: t.title, projectId: t.projectId, ...(moved && { projectName: null }) }).where(eq(workLog.taskId, id)).run();
     }
     return t;
   });

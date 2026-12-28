@@ -83,9 +83,8 @@ export function deleteProject(db: Db, id: string, keepNotes: boolean): void {
     if (keepNotes) {
       const kept = tx.select().from(projectEntries).where(and(eq(projectEntries.projectId, p.id), ne(projectEntries.kind, "problem"))).all();
       if (kept.length) tx.insert(dayNotes).values(kept.map((e) => ({ ...entryNote(e), projectName: p.name }))).run();
+      tx.update(workLog).set({ projectName: p.name }).where(eq(workLog.projectId, p.id)).run();
     }
-    // Also cleared, because time moved here from a deleted project can still hold that project's name.
-    tx.update(workLog).set({ projectName: keepNotes ? p.name : null }).where(eq(workLog.projectId, p.id)).run();
     tx.delete(projects).where(eq(projects.id, p.id)).run(); // rows go by FK cascade
   });
   removeProjectUploads(p.id);

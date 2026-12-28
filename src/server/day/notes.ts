@@ -1,6 +1,6 @@
 import { and, eq, ne, type SQL } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
-import { dayNotes, projectEntries, projects, type DayNote } from "@/server/db/schema";
+import { dayNotes, projectEntries, projects, tasks, type DayNote } from "@/server/db/schema";
 import { addEntry, entryNote } from "@/server/projects/service";
 
 /**
@@ -55,14 +55,17 @@ type NewNote = Pick<Note, "day" | "kind" | "text" | "url" | "projectId"> & { tas
 
 /** `kept` is what a note keeps when it moves. */
 function insert(db: Db, { projectId, taskId, ...n }: NewNote, kept?: Pick<Note, "id" | "createdAt">): Note {
+  // With a project the task is dropped, because project_entries has no column for it.
   const { id } = projectId
     ? addEntry(db, projectId, { ...kept, kind: n.kind === "result" ? "outcome" : "learning", text: n.text, url: n.url, loggedOn: n.day })
     : db.insert(dayNotes).values({ ...kept, ...n, taskId }).returning().get();
   return get(db, id);
 }
 
+/** Saved without a task when the given one was deleted in the meantime, so the text is not lost. */
 export function createNote(db: Db, input: NewNote): Note {
-  return insert(db, input);
+  const task = input.taskId ? db.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, input.taskId)).get() : undefined;
+  return insert(db, { ...input, taskId: task?.id ?? null });
 }
 
 /** Another project, or none, moves the note to where it then belongs. */
