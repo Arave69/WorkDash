@@ -17,6 +17,7 @@ import { AfterStop, clearAfterStop, useAfterStop } from "./AfterStop";
 import { ExtendItems } from "./DurationDialog";
 import { EstimateField } from "./EstimateField";
 import { StopQuestion } from "./StopQuestion";
+import { TaskChoices } from "./TaskChoices";
 import { DayButton, DayItems } from "./TaskDay";
 import { openTaskDialog } from "./taskDialog";
 import type { Option } from "./TaskEditDialog";
@@ -41,7 +42,7 @@ const rowCls = "rounded-md border border-border bg-surface px-3 py-2 backdrop-bl
 /** A value on the row that can be clicked to change it. */
 const valueCls = "cursor-pointer rounded-sm underline decoration-dotted underline-offset-2 outline-none hover:text-brand focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-7 pointer-coarse:leading-7";
 
-export function TaskRow({ task, goals, planItems, projects, showSchedule }: { task: TaskView; goals: Option[]; planItems: Option[]; projects: Option[]; showSchedule?: boolean }) {
+export function TaskRow({ task, goals, planItems, projects, showSchedule, choices }: { task: TaskView; goals: Option[]; planItems: Option[]; projects: Option[]; showSchedule?: boolean; choices?: boolean }) {
   const [estimating, setEstimating] = useState(false);
   const [showSteps, setShowSteps] = useState(false);
   const { ask, error, busy, removal, move, extend, setDone, toggleTimer, remove, closeQuestion } = useTaskActions(task);
@@ -213,6 +214,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule }: { ta
           </DropdownMenu>
         </div>
       </div>
+      {choices && !done && <TaskChoices task={task} onMove={move} onPick={(opener) => openDialog("day", opener)} onExtend={extend} />}
       {error && (
         <p role="alert" className="mt-1 text-xs text-danger">
           {error}
