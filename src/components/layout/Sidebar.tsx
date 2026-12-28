@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Tooltip } from "radix-ui";
 import type { LucideIcon } from "lucide-react";
 import {
-  FileTextIcon, FlaskConicalIcon, FolderKanbanIcon, ListChecksIcon, LockIcon, RadarIcon, SearchIcon, SparklesIcon, SproutIcon, SunIcon, TargetIcon, UserRoundIcon,
+  FileTextIcon, FlaskConicalIcon, FolderKanbanIcon, ListChecksIcon, LockIcon, NotebookPenIcon, RadarIcon, SearchIcon, SparklesIcon, SproutIcon, SunIcon, TargetIcon, UserRoundIcon,
 } from "lucide-react";
 import { lockAction } from "@/app/login/actions";
 import { useStored } from "@/components/chat/useStored";
@@ -30,6 +30,13 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
           { query: "status=todo", label: "To do", dot: "bg-text-muted" },
           { query: "status=in_progress", label: "In progress", dot: "bg-brand" },
           { query: "status=done", label: "Done", dot: "bg-success" },
+        ],
+      },
+      {
+        href: "/log", label: "Log", icon: NotebookPenIcon,
+        subs: [
+          { query: "view=week", label: "Week", dot: "bg-brand", isDefault: true },
+          { query: "view=month", label: "Month", dot: "bg-brand" },
         ],
       },
       { href: "/goals", label: "Goals", icon: TargetIcon, subs: HORIZONS.map((h) => ({ query: `horizon=${h}`, label: HORIZON_LABEL[h], dot: "bg-brand" })) },

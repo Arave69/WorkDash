@@ -1,7 +1,9 @@
-import { ChartLineIcon, ChevronRightIcon, ListChecksIcon } from "lucide-react";
+import Link from "next/link";
+import { ChartLineIcon, ListChecksIcon, BookCheckIcon } from "lucide-react";
 import { getDb } from "@/server/db/client";
-import { dayHistory, dayStats, shownToday } from "@/server/tasks/day";
-import { countOverdue, listUnfinishedBefore } from "@/server/tasks/service";
+import { getMarks } from "@/server/day/marks";
+import { dayHistory, dayStats, todayLists } from "@/server/tasks/day";
+import { countOverdue } from "@/server/tasks/service";
 import { withDetails } from "@/server/tasks/view";
 import { linkOptions } from "@/server/options";
 import { listGoals } from "@/server/goals/service";
@@ -11,10 +13,12 @@ import { listPlanItems } from "@/server/growth/service";
 import { countBullets } from "@/server/resume/service";
 import { growthCounts, labCounts } from "@/server/today/stats";
 import { todayKL } from "@/lib/dates";
+import { Button } from "@/components/ui/button";
 import { HudPanel } from "@/components/ui/hud-panel";
-import { QuickAdd } from "@/components/tasks/QuickAdd";
-import { OrphanAfterStops } from "@/components/tasks/AfterStop";
-import { TaskList } from "@/components/tasks/TaskList";
+import { NoteButton } from "@/components/day/NoteDialog";
+import { PlanPanel } from "@/components/day/PlanPanel";
+import { PlanLink } from "@/components/day/StartDayButton";
+import { TodayTasks } from "@/components/today/TodayTasks";
 import { DayStrip } from "@/components/today/DayStrip";
 import { ReminderSettings } from "@/components/today/ReminderSettings";
 import { KpiTiles } from "@/components/today/KpiTiles";
@@ -24,25 +28,51 @@ import { HistoryPanel } from "@/components/today/HistoryPanel";
 import { RadarPanel } from "@/components/today/RadarPanel";
 import { PracticePanel } from "@/components/today/PracticePanel";
 
-export default function TodayPage() {
+export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const db = getDb();
   const now = new Date();
   const today = todayKL(now);
   const { goals, planItems, projects } = linkOptions(db);
   const stats = dayStats(db, today, now.getTime());
-  const shown = shownToday(db, today);
-  const shownIds = new Set(shown.map((t) => t.id));
-  const earlier = listUnfinishedBefore(db, today).filter((t) => !shownIds.has(t.id));
+  const { plannedAt, wrappedAt } = getMarks(db, today);
+  // A day wrapped without a plan is over, so the plan is not asked for any more.
+  const planning = (plannedAt === null && wrappedAt === null) || (await searchParams).plan === "1";
+  const { shown, earlier, dueSoon } = todayLists(db, today);
   const history = dayHistory(db, today, 30);
   const earlierOpen = earlier.length <= 5;
-  const visibleIds = [...shown, ...(earlierOpen ? earlier : [])].map((t) => t.id);
+  // Every task row on the page: the plan shows all three lists open.
+  const visibleIds = [...shown, ...(planning || earlierOpen ? earlier : []), ...(planning ? dueSoon : [])].map((t) => t.id);
+  const options = { goals, planItems, projects };
+  const todayTasks = (
+    <TodayTasks
+      tasks={withDetails(db, shown, today)}
+      earlier={planning ? undefined : withDetails(db, earlier, today)}
+      earlierOpen={earlierOpen}
+      visibleIds={visibleIds}
+      {...options}
+    />
+  );
 
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
         <DayStrip total={stats.total} completionPct={stats.completionPct} />
         <ReminderSettings />
+        <div className="hud-strip touch-targets flex shrink-0 items-center px-2">
+          <Button asChild size="sm" variant="ghost" className="pointer-coarse:min-w-11">
+            <Link href={`/log/${today}`}>
+              <BookCheckIcon aria-hidden="true" />
+              <span className="max-sm:sr-only">Wrap up</span>
+            </Link>
+          </Button>
+        </div>
+        <NoteButton day={today} projects={projects} />
       </div>
+      {planning && (
+        <PlanPanel day={today} estimateMin={stats.estimateMin} earlier={withDetails(db, earlier, today)} dueSoon={withDetails(db, dueSoon, today)} {...options}>
+          {todayTasks}
+        </PlanPanel>
+      )}
       <div className="@container">
         {/* Bento: KPIs across the top, the day's plan as the big tile, supporting cards around it.
             Dense flow lets a narrow card fill the gap a wide one leaves on two columns. */}
@@ -50,22 +80,11 @@ export default function TodayPage() {
           <div className="col-span-full">
             <KpiTiles stats={stats} overdue={countOverdue(db, today)} />
           </div>
-          <HudPanel title="Today's tasks" icon={ListChecksIcon} index={4} className="min-w-0 @xl:col-span-2 @4xl:row-span-3">
-            <div className="space-y-4">
-              <QuickAdd scheduleToday />
-              <OrphanAfterStops visibleIds={visibleIds} />
-              <TaskList tasks={withDetails(db, shown, today)} goals={goals} planItems={planItems} projects={projects} empty="Nothing planned yet. Add your first task above." />
-              {earlier.length > 0 && (
-                <details open={earlierOpen} className="hud-details group border-t border-border pt-4">
-                  <summary className="mb-3 flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-warning">
-                    <ChevronRightIcon aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
-                    Unfinished from earlier days · {earlier.length}
-                  </summary>
-                  <TaskList tasks={withDetails(db, earlier, today)} goals={goals} planItems={planItems} projects={projects} showSchedule />
-                </details>
-              )}
-            </div>
-          </HudPanel>
+          {!planning && (
+            <HudPanel title="Today's tasks" icon={ListChecksIcon} action={<PlanLink />} index={4} className="min-w-0 @xl:col-span-2 @4xl:row-span-3">
+              {todayTasks}
+            </HudPanel>
+          )}
           <GoalRings goals={listGoals(db, { status: "active" }).slice(0, 3)} today={today} index={5} className="hud-lift min-w-0" />
           <HistoryPanel history={history.slice(-7)} index={6} className="hud-lift min-w-0" />
           <RadarPanel items={listRadar(db, { status: "new" })} briefingAt={latestBriefing(db)?.createdAt ?? null} index={7} className="hud-lift min-w-0" />

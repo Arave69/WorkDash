@@ -20,9 +20,10 @@ import {
   linkSnippet,
   moveEntry,
   setProjectTags,
+  startFrom,
   updateProject,
 } from "./service";
-import { entryInput, linkInput, projectPatchInput } from "./schemas";
+import { entryInput, linkInput, projectInput, projectPatchInput } from "./schemas";
 
 let db: Db;
 beforeEach(() => {
@@ -36,6 +37,13 @@ describe("projects service", () => {
     const p = createProject(db, { name: "ETL" });
     expect(p.status).toBe("planned");
     expect(p.hiddenFromClaude).toBe(false);
+  });
+
+  it("is a work project unless marked personal, and start-from copies the mark", () => {
+    expect(createProject(db, { name: "Work" }).isPersonal).toBe(false);
+    const own = createProject(db, projectInput.parse({ name: "Own", isPersonal: true }));
+    expect(startFrom(db, own.id, "Next")).toMatchObject({ name: "Next", isPersonal: true });
+    expect(updateProject(db, own.id, projectPatchInput.parse({ isPersonal: false })).isPersonal).toBe(false);
   });
 
   it("entries keep order per kind and move up and down", () => {
@@ -73,7 +81,7 @@ describe("projects service", () => {
     linkSnippet(db, p.id, s.id);
     expect(isSnippetVisible(db, s.id)).toBe(true);
     updateProject(db, p.id, { hiddenFromClaude: true });
-    deleteProject(db, p.id);
+    deleteProject(db, p.id, false);
     expect(isSnippetVisible(db, s.id)).toBe(false);
   });
 
@@ -104,7 +112,7 @@ describe("projects service", () => {
     addEntry(db, p.id, { kind: "learning", text: "l" });
     addLink(db, p.id, { label: "repo", url: "https://example.com" });
     setProjectTags(db, p.id, ["x"]);
-    deleteProject(db, p.id);
+    deleteProject(db, p.id, false);
     expect(db.select().from(tasks).where(eq(tasks.id, t.id)).get()!.projectId).toBeNull();
     expect(db.select().from(resumeBullets).where(eq(resumeBullets.id, bu.id)).get()!.projectId).toBeNull();
     expect(db.select().from(projectEntries).all()).toHaveLength(0);

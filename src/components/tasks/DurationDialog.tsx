@@ -11,10 +11,10 @@ import { todayKL } from "@/lib/dates";
 import { endDayProblem } from "@/lib/span";
 import { setDurationAction, updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
-import { stepError } from "./TaskSteps";
+import { stepError } from "./stepError";
 import { useHeldClose } from "./useHeldClose";
 
-const week = (weekends: boolean) => (weekends ? 7 : 5);
+export const week = (weekends: boolean) => (weekends ? 7 : 5);
 
 /** "Extend by…" menu items, for a task that has started. */
 export function ExtendItems({ task, onExtend }: { task: TaskView; onExtend: (days: number) => void }) {

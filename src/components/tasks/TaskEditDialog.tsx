@@ -11,10 +11,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { updateTaskAction } from "@/server/tasks/actions";
-import { stepError } from "./TaskSteps";
+import { stepError } from "./stepError";
 import { useHeldClose } from "./useHeldClose";
 
-export type Option = { id: string; title: string };
+/** `hidden` is filled for projects only. */
+export type Option = { id: string; title: string; hidden?: boolean };
 
 const num = (v: FormDataEntryValue | null) => (v === null || v === "" ? null : Number(v));
 const str = (v: FormDataEntryValue | null) => (v === null || v === "" ? null : String(v));

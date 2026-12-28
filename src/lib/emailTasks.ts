@@ -87,3 +87,8 @@ export function emailNotes(t: Pick<ParsedEmailTask, "from" | "subject" | "attach
   ].filter(Boolean);
   return lines.length ? lines.join("\n") : null;
 }
+
+/** The project a new note on a task starts with. An email task's project is not taken over: the note could reach Claude. */
+export function noteProjectId(task?: { source: string; projectId: string | null }): string | null {
+  return task && task.source !== "email" ? task.projectId : null;
+}

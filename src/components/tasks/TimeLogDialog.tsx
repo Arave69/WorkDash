@@ -10,7 +10,7 @@ import { todayKL } from "@/lib/dates";
 import type { WorkLog } from "@/server/db/schema";
 import { addLogAction, deleteLogAction, listLogAction, updateLogAction, updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
-import { stepError } from "./TaskSteps";
+import { stepError } from "./stepError";
 import { useHeldClose } from "./useHeldClose";
 
 type Props = {
@@ -20,9 +20,11 @@ type Props = {
   onCloseAutoFocus: (e: Event) => void;
   /** Called after each change that was saved. */
   onSaved?: () => void;
+  /** The day "Add time" starts on. Left out, today. */
+  day?: string;
 };
 
-export function TimeLogDialog({ task, open, onOpenChange, onCloseAutoFocus, onSaved }: Props) {
+export function TimeLogDialog({ task, open, onOpenChange, onCloseAutoFocus, onSaved, day }: Props) {
   const held = useHeldClose(onOpenChange);
   return (
     <Dialog open={open} onOpenChange={held.onOpenChange}>
@@ -31,7 +33,7 @@ export function TimeLogDialog({ task, open, onOpenChange, onCloseAutoFocus, onSa
           <DialogTitle>Time</DialogTitle>
           <DialogDescription className="wrap-anywhere">{task.title}</DialogDescription>
         </DialogHeader>
-        <Log task={task} hold={held.hold} onSaved={onSaved} />
+        <Log task={task} day={day} hold={held.hold} onSaved={onSaved} />
         {held.status}
       </DialogContent>
     </Dialog>
@@ -40,7 +42,7 @@ export function TimeLogDialog({ task, open, onOpenChange, onCloseAutoFocus, onSa
 
 const LOAD_ERROR = "The log didn't load. Close this and try again.";
 
-function Log({ task, hold, onSaved }: { task: TaskView; hold: (save: Promise<string | null>) => Promise<string | null>; onSaved?: () => void }) {
+function Log({ task, day, hold, onSaved }: { task: TaskView; day?: string; hold: (save: Promise<string | null>) => Promise<string | null>; onSaved?: () => void }) {
   const [log, setLog] = useState<Awaited<ReturnType<typeof listLogAction>> | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const addMinutes = useRef<HTMLInputElement>(null);
@@ -103,7 +105,7 @@ function Log({ task, hold, onSaved }: { task: TaskView; hold: (save: Promise<str
           />
         )}
       </ul>
-      <AddTime minutesRef={addMinutes} onAdd={(day, minutes) => change(stepError(addLogAction(task.id, { day, minutes })))} />
+      <AddTime minutesRef={addMinutes} startDay={day} onAdd={(day, minutes) => change(stepError(addLogAction(task.id, { day, minutes })))} />
     </div>
   );
 }
@@ -136,10 +138,27 @@ function Alert({ message }: { message: string | null }) {
 
 type LogPatch = { day?: string; minutes?: number };
 
-function Entry({ row, onSave, onDelete }: { row: WorkLog; onSave: (patch: LogPatch) => Promise<string | null>; onDelete: () => Promise<string | null> }) {
+/** One log line. `title` goes into the accessible names where the line is not already under its task. */
+export function Entry({
+  row,
+  title,
+  onSave,
+  onDelete,
+  initialError = null,
+  focusDelete,
+}: {
+  row: WorkLog;
+  title?: string;
+  onSave: (patch: LogPatch) => Promise<string | null>;
+  onDelete: () => Promise<string | null>;
+  initialError?: string | null;
+  focusDelete?: boolean;
+}) {
   const [day, setDay] = useDraft(row.day);
   const [minutes, setMinutes] = useDraft(String(row.minutes));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(initialError);
+
+  const of = title === undefined ? "" : ` of "${title}"`;
 
   async function save() {
     const patch = changedFields<LogPatch>(row, { day, minutes: Number(minutes) });
@@ -165,9 +184,9 @@ function Entry({ row, onSave, onDelete }: { row: WorkLog; onSave: (patch: LogPat
         onKeyDown={cancel}
         className="flex flex-wrap items-center gap-2"
       >
-        <Input type="date" aria-label={`Day of the ${row.minutes} minute entry`} max={todayKL()} value={day} onChange={(e) => setDay(e.target.value)} className="flex-1" />
-        <Input type="number" aria-label={`Minutes on ${row.day}`} min={1} max={1440} value={minutes} onChange={(e) => setMinutes(e.target.value)} className="w-20" />
-        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Delete ${row.minutes} minutes on ${row.day}`} onClick={async () => setError(await onDelete())}>
+        <Input type="date" aria-label={`Day of the ${row.minutes} minute entry${of}`} max={todayKL()} value={day} onChange={(e) => setDay(e.target.value)} className="flex-1" />
+        <Input type="number" aria-label={`Minutes on ${row.day}${of}`} min={1} max={1440} value={minutes} onChange={(e) => setMinutes(e.target.value)} className="w-20" />
+        <Button type="button" size="icon-sm" variant="ghost" autoFocus={focusDelete} aria-label={`Delete ${row.minutes} minutes on ${row.day}${of}`} onClick={async () => setError(await onDelete())}>
           <Trash2Icon />
         </Button>
         {/* Lets Enter submit a form with two fields. */}
@@ -216,10 +235,10 @@ function Earlier({ minutes: saved, onSave }: { minutes: number; onSave: (minutes
   );
 }
 
-function AddTime({ minutesRef, onAdd }: { minutesRef: React.Ref<HTMLInputElement>; onAdd: (day: string, minutes: number) => Promise<string | null> }) {
-  // Today until another day is picked, also when the dialog stays open past midnight.
+function AddTime({ minutesRef, startDay, onAdd }: { minutesRef: React.Ref<HTMLInputElement>; startDay?: string; onAdd: (day: string, minutes: number) => Promise<string | null> }) {
+  // The given day, else today, until another day is picked, also when the dialog stays open past midnight.
   const [picked, setPicked] = useState<string | null>(null);
-  const day = picked ?? todayKL();
+  const day = picked ?? startDay ?? todayKL();
   const [minutes, setMinutes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const adding = useRef(false);

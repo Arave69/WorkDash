@@ -8,7 +8,7 @@ Items marked **(Claude's call)** were not stated by the owner. They are listed a
 
 The owner loses track at two moments. At the start of the day they forget to list their tasks. During the day they forget to stop a task's timer. Week-long tasks drop out of Today after one day, and changing a task's time or day takes a full form.
 
-There is a longer aim behind this. The owner wants to keep track of what they have done, learned and researched, and is starting more personal projects to become more employable and earn a higher salary at their next company. So the end-of-day summary is not only a diary. It collects evidence they can use later in a resume or an interview.
+The owner also wants to keep track of what they have done, learned and researched, including on personal projects. So the end-of-day summary is not only a diary. It is a record they can search and reuse later.
 
 ## Goals
 
@@ -23,7 +23,7 @@ There is a longer aim behind this. The owner wants to keep track of what they ha
 
 ## Non-goals
 
-- Job tracking, applications and salary research. That is a separate project after this one.
+- Anything beyond daily work and its record. That is a separate project after this one.
 - A version of the wrap-up for a manager or anyone else. It is only for the owner.
 - Recurring tasks, a calendar view, and calendar or email sync.
 - Detecting whether the owner is at the keyboard.
@@ -178,7 +178,7 @@ A button, "Ask Claude for advice", next to the local advice. Nothing is sent wit
 - **Before the click,** the owner can open "What Claude will see", which shows everything sent: the message and the background summary that advice mode always adds (today's tasks, goals, projects, Growth items and the active lab). If any of it changed between the preview and the click, the app shows the new version instead of sending.
 - **What is sent:** the last 7 days of visible tasks with minutes, estimate, status and steps; learnings and outcomes logged in those days on visible projects; and the local advice lines, computed only from the visible data.
 - **Never sent:** email tasks, tasks of hidden projects, notes without a project, logged time whose task was deleted, and any total that includes them.
-- The request says the owner's aim: become more employable and earn more at their next company, partly through personal projects. It asks for a few concrete suggestions.
+- The request says the owner's aim: work steadily and keep learning, partly through personal projects. It asks for a few concrete suggestions.
 - It opens in the chat panel as a new share kind, uses the existing advice mode, and records which projects were sent, as the other helpers do. Suggested changes come as the existing Approval Cards.
 
 **Parts 1 and 2 must not send Claude more than today.** The background summary uses the same query as the Today page. Until Part 3, it keeps its own query with today's rule (tasks whose start day is today) and does not gain multi-day tasks, steps or logged time. The visible notes the owner saves on a project are the one exception; they follow the existing project rules.

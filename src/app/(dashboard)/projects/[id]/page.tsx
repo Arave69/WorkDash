@@ -44,6 +44,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       <div className="hud-strip space-y-3 p-3">
         <div className="flex flex-wrap items-start gap-2">
           <h1 className="min-w-0 flex-1 break-words text-lg font-semibold">{p.name}</h1>
+          {p.isPersonal && <span className="hud-pill text-text-muted">Personal</span>}
           <span className={`hud-pill ${STATUS_CLASS[p.status]}`}>{STATUS_LABEL[p.status]}</span>
         </div>
         {(years || p.context) && <p className="text-xs text-text-muted">{[years, p.context].filter(Boolean).join(" · ")}</p>}
@@ -59,7 +60,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           <ProjectForm project={p} goals={options.goals} />
           <StartFromDialog projectId={p.id} defaultName={p.name} />
           <ExportDialog projectId={p.id} projectName={p.name} />
-          <DeleteProjectButton projectId={p.id} name={p.name} />
+          <DeleteProjectButton projectId={p.id} name={p.name} hidden={p.hiddenFromClaude} hasTasks={tasks.length > 0} />
           {/* Ids and the visible flag only: the server builds the content and re-checks visibility. */}
           <AskClaudeButton target={{ kind: "project", id: p.id }} visible={isProjectVisible(p)} />
           <ProjectHelpers projectId={p.id} visible={isProjectVisible(p)} />

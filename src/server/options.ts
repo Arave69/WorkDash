@@ -14,7 +14,7 @@ export function linkOptions(db: Db): { goals: Option[]; planItems: Option[]; pro
       .map((p) => ({ id: p.id, title: p.title })),
     // All statuses, so a task linked to a done project still shows its name; Current first.
     projects: db
-      .select({ id: projects.id, title: projects.name })
+      .select({ id: projects.id, title: projects.name, hidden: projects.hiddenFromClaude })
       .from(projects)
       .orderBy(sql`case ${projects.status} when 'in_progress' then 0 when 'planned' then 1 else 2 end`, asc(projects.name))
       .all(),

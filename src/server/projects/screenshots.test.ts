@@ -133,7 +133,7 @@ describe("deleting", () => {
     const keep = createProject(db, { name: "Other" });
     addScreenshot(db, p.id, bytes(PNG), null);
     const other = addScreenshot(db, keep.id, bytes(PNG), null);
-    deleteProject(db, p.id);
+    deleteProject(db, p.id, true);
     expect(db.select().from(projectScreenshots).all()).toEqual([other]);
     expect(fs.existsSync(projectDir(p.id))).toBe(false);
     expect(filesIn(keep.id)).toEqual([other.fileName]);
@@ -141,7 +141,7 @@ describe("deleting", () => {
 
   it("deleteProject works when the project has no upload folder", () => {
     const p = createProject(db, { name: "P" });
-    expect(() => deleteProject(db, p.id)).not.toThrow();
+    expect(() => deleteProject(db, p.id, false)).not.toThrow();
   });
 });
 

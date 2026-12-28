@@ -12,8 +12,9 @@ export function projectMarkdown(d: ProjectDetail, opts: { includeCode: boolean }
   };
   section("Stack", d.tags.length ? [d.tags.map((t) => t.name).join(", ")] : []);
   section("Problems and fixes", of("problem").map((e) => `- ${e.text}${e.solution ? `\n  Fix: ${e.solution}` : ""}`));
-  section("What I learned", of("learning").map((e) => `- ${e.text}`));
-  section("Outcomes", of("outcome").map((e) => `- ${e.text}`));
+  const linked = (kind: string) => of(kind).map((e) => `- ${e.text}${e.url ? ` (${e.url})` : ""}`);
+  section("What I learned", linked("learning"));
+  section("Outcomes", linked("outcome"));
   section("Links", d.links.map((l) => `- [${l.label}](${l.url})`));
   section(
     "Code",

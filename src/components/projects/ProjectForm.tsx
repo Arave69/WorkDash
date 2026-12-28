@@ -7,6 +7,7 @@ import type { Option } from "@/components/tasks/TaskEditDialog";
 import { withCurrent } from "@/lib/changed";
 import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,6 +35,7 @@ export function ProjectForm({ project, goals, trigger }: { project?: Project; go
       endDate: str(form.get("endDate")),
       targetDate: str(form.get("targetDate")),
       goalId: str(form.get("goalId")),
+      isPersonal: form.get("isPersonal") !== null,
     };
     start(async () => {
       try {
@@ -121,6 +123,10 @@ export function ProjectForm({ project, goals, trigger }: { project?: Project; go
               <Input type="date" name="targetDate" defaultValue={project?.targetDate ?? ""} />
             </Label>
           </div>
+          <Label className="flex items-center gap-2 text-xs font-normal text-text-muted pointer-coarse:min-h-11">
+            <Checkbox name="isPersonal" defaultChecked={project?.isPersonal} />
+            Personal project
+          </Label>
           {error && (
             <p role="alert" className="text-xs text-danger">
               {error}

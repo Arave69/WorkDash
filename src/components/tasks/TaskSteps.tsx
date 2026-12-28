@@ -7,9 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { addStepAction, deleteStepAction, moveStepAction, renameStepAction, setStepDoneAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
-
-/** A step action's error message, or null. A request that never arrives counts as an error too. */
-export const stepError = (action: Promise<string | null>) => action.catch(() => "That didn't save. Try again.");
+import { stepError } from "./stepError";
 
 export function TaskSteps({ task, id }: { task: TaskView; id: string }) {
   const [text, setText] = useState("");

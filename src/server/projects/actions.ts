@@ -19,6 +19,8 @@ function refresh() {
   revalidatePath("/projects/tags/[key]", "page");
   revalidatePath("/tasks");
   revalidatePath("/resume");
+  revalidatePath("/log");
+  revalidatePath("/log/[day]", "page");
   revalidatePath("/");
 }
 
@@ -35,9 +37,9 @@ export async function updateProjectAction(id: string, patch: z.input<typeof proj
   refresh();
 }
 
-export async function deleteProjectAction(id: string) {
+export async function deleteProjectAction(id: string, keepNotes: boolean) {
   await requireSession();
-  svc.deleteProject(getDb(), idInput.parse(id));
+  svc.deleteProject(getDb(), idInput.parse(id), z.boolean().parse(keepNotes));
   refresh();
 }
 

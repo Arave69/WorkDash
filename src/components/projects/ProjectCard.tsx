@@ -19,6 +19,7 @@ export function ProjectCard({ s }: { s: ProjectSummary }) {
               <span className="sr-only">Hidden from Claude</span>
             </span>
           )}
+          {p.isPersonal && <span className="hud-pill text-text-muted">Personal</span>}
           <span className={`hud-pill ${STATUS_CLASS[p.status]}`}>{STATUS_LABEL[p.status]}</span>
         </header>
         {years && <p className="text-xs text-text-muted">{years}</p>}

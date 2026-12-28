@@ -1,7 +1,9 @@
-import { and, asc, desc, eq, exists, getTableColumns, inArray, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, getTableColumns, inArray, max, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "@/server/db/client";
+import { todayKL } from "@/lib/dates";
 import {
+  dayNotes,
   projectEntries,
   projectLinks,
   projectSnippets,
@@ -11,6 +13,7 @@ import {
   snippets,
   tags,
   tasks,
+  workLog,
   type Project,
   type ProjectEntry,
   type ProjectLink,
@@ -61,9 +64,29 @@ export function updateProject(db: Db, id: string, patch: z.input<typeof projectP
   });
 }
 
-export function deleteProject(db: Db, id: string): void {
+/** The parts of a learning or outcome entry that it keeps as a note without a project. */
+export function entryNote(e: ProjectEntry) {
+  return {
+    id: e.id,
+    day: e.loggedOn ?? todayKL(new Date(e.createdAt)),
+    kind: e.kind === "learning" ? ("learning" as const) : ("result" as const),
+    text: e.text,
+    url: e.url,
+    createdAt: e.createdAt,
+  };
+}
+
+/** `keepNotes` keeps its learnings and results as notes without a project, and its name on them and on the logged time. */
+export function deleteProject(db: Db, id: string, keepNotes: boolean): void {
   const p = get(db, id);
-  db.delete(projects).where(eq(projects.id, p.id)).run(); // rows go by FK cascade
+  db.transaction((tx) => {
+    if (keepNotes) {
+      const kept = tx.select().from(projectEntries).where(and(eq(projectEntries.projectId, p.id), ne(projectEntries.kind, "problem"))).all();
+      if (kept.length) tx.insert(dayNotes).values(kept.map((e) => ({ ...entryNote(e), projectName: p.name }))).run();
+      tx.update(workLog).set({ projectName: p.name }).where(eq(workLog.projectId, p.id)).run();
+    }
+    tx.delete(projects).where(eq(projects.id, p.id)).run(); // rows go by FK cascade
+  });
   removeProjectUploads(p.id);
 }
 
@@ -94,7 +117,9 @@ export function getProject(db: Db, id: string): ProjectDetail | null {
   };
 }
 
-export function addEntry(db: Db, projectId: string, input: z.input<typeof entryInput>): ProjectEntry {
+type NewEntry = z.input<typeof entryInput> & Partial<Pick<ProjectEntry, "id" | "url" | "loggedOn" | "createdAt">>;
+
+export function addEntry(db: Db, projectId: string, input: NewEntry): ProjectEntry {
   get(db, projectId);
   const top = db
     .select({ m: max(projectEntries.sortOrder) })
@@ -291,12 +316,13 @@ export function toolPage(db: Db, key: string) {
   return { tag, projects: found, snippets: snips, years };
 }
 
-/** New planned project that reuses the source's context, tags and hidden flag, and links the same snippets (sticky hiding applies). */
+/** New planned project that reuses the source's context, tags, hidden flag and personal mark, and links the same snippets (sticky hiding applies). */
 export function startFrom(db: Db, sourceId: string, name: string): Project {
   const src = getProject(db, sourceId);
   if (!src) throw new Error(`Project ${sourceId} not found`);
   return db.transaction(() => {
-    const p = createProject(db, { name, context: src.project.context, hiddenFromClaude: src.project.hiddenFromClaude });
+    const { context, hiddenFromClaude, isPersonal } = src.project;
+    const p = createProject(db, { name, context, hiddenFromClaude, isPersonal });
     setProjectTags(db, p.id, src.tags.map((t) => t.name));
     for (const s of src.snippets) linkSnippet(db, p.id, s.id);
     return p;
