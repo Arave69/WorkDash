@@ -29,7 +29,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export function PlanPanel({ day, estimateMin, earlier, dueSoon, children, ...options }: Props) {
   return (
-    <div id="plan">
+    <div id="plan" className="scroll-mt-24">
       <HudPanel title="Plan your day" icon={SunriseIcon}>
         <div className="space-y-5">
           {earlier.length > 0 && (

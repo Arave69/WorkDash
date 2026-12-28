@@ -42,7 +42,8 @@ export function clearTaskDialog() {
 /**
  * Gives focus a home when it has none: the opener, else the task's "…" button, else the page's heading.
  * Watches for a while, because a save can move or remove the row at a moment the caller cannot know.
- * `reminder` is a reminder banner, which shows on every page: its own link comes before the row, and the page must not scroll.
+ * The page does not scroll: the owner stays where they were working.
+ * `reminder` is a reminder banner, which shows on every page: its own link comes before the row.
  */
 export function keepFocus(taskId: string, opener?: HTMLElement | null, reminder?: HTMLElement | null) {
   stopWatching();
@@ -52,7 +53,7 @@ export function keepFocus(taskId: string, opener?: HTMLElement | null, reminder?
     for (const el of [opener, reminder?.querySelector("a"), more, document.querySelector<HTMLElement>("main h1"), document.querySelector("main")]) {
       if (!el?.isConnected) continue;
       if (el.matches("h1, main")) el.tabIndex = -1;
-      el.focus({ preventScroll: !!reminder });
+      el.focus({ preventScroll: true });
       if (document.activeElement === el) return;
     }
   };
