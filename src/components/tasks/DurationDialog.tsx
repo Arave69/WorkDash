@@ -11,7 +11,7 @@ import { todayKL } from "@/lib/dates";
 import { endDayProblem } from "@/lib/span";
 import { setDurationAction, updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
-import { stepError } from "./TaskSteps";
+import { stepError } from "./stepError";
 import { useHeldClose } from "./useHeldClose";
 
 const week = (weekends: boolean) => (weekends ? 7 : 5);

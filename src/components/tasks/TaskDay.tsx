@@ -10,7 +10,7 @@ import { addDays, isPlanDate, todayKL } from "@/lib/dates";
 import { nextMonday, nextWorkday } from "@/lib/span";
 import { updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
-import { stepError } from "./TaskSteps";
+import { stepError } from "./stepError";
 import { useHeldClose } from "./useHeldClose";
 
 const weekday = new Intl.DateTimeFormat("en-MY", { timeZone: "UTC", weekday: "long" });

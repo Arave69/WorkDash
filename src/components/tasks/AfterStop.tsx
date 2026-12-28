@@ -9,7 +9,7 @@ import { fmtMin } from "@/lib/format";
 import { addStepAction, setStepDoneAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
 import { openTaskDialog } from "./taskDialog";
-import { stepError } from "./TaskSteps";
+import { stepError } from "./stepError";
 
 /** `logged` is null when the timer was already stopped, for example in another tab. */
 type Stopped = { task: TaskView; logged: number | null | "skipped"; focused: boolean; edited?: boolean };

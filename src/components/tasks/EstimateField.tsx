@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { fmtMin, parseMinutes } from "@/lib/format";
 import { updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
-import { stepError } from "./TaskSteps";
+import { stepError } from "./stepError";
 
 const MAX_MIN = 100 * 60;
 

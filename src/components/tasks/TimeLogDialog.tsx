@@ -10,7 +10,7 @@ import { todayKL } from "@/lib/dates";
 import type { WorkLog } from "@/server/db/schema";
 import { addLogAction, deleteLogAction, listLogAction, updateLogAction, updateTaskAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
-import { stepError } from "./TaskSteps";
+import { stepError } from "./stepError";
 import { useHeldClose } from "./useHeldClose";
 
 type Props = {
