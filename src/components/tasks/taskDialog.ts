@@ -42,7 +42,7 @@ export function clearTaskDialog() {
 /**
  * Gives focus a home when it has none: the opener, else the task's "…" button, else the page's heading.
  * Watches for a while, because a save can move or remove the row at a moment the caller cannot know.
- * `reminder` is the timer reminder, which shows on every page: its own link comes before the row, and the page must not scroll.
+ * `reminder` is a reminder banner, which shows on every page: its own link comes before the row, and the page must not scroll.
  */
 export function keepFocus(taskId: string, opener?: HTMLElement | null, reminder?: HTMLElement | null) {
   stopWatching();

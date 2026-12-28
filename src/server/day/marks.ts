@@ -1,7 +1,9 @@
-import { and, eq, lt, max, sql } from "drizzle-orm";
+import { and, eq, gte, lt, max, sql } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
 import { dayLogs, tasks, workLog } from "@/server/db/schema";
-import { dayStartMs, todayKL } from "@/lib/dates";
+import { totalLogged } from "@/server/tasks/log";
+import { addDays, dayStartMs, todayKL } from "@/lib/dates";
+import type { DayState } from "@/lib/remind";
 
 /** The first time is kept. */
 function mark(db: Db, day: string, column: "plannedAt" | "wrappedAt", nowMs: number): void {
@@ -34,4 +36,21 @@ export function lastOpenDay(db: Db, today: string): string | null {
     .get()!.ms;
   const day = [logged, finished === null ? null : todayKL(new Date(finished))].filter((d) => d !== null).sort().at(-1);
   return day && getMarks(db, day).wrappedAt === null ? day : null;
+}
+
+/** What the reminders need to know. */
+export function dayState(db: Db, today: string): DayState {
+  const { plannedAt, wrappedAt } = getMarks(db, today);
+  const finished = db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(and(eq(tasks.status, "done"), gte(tasks.completedAt, dayStartMs(today)), lt(tasks.completedAt, dayStartMs(addDays(today, 1)))))
+    .get();
+  return {
+    today,
+    planned: plannedAt !== null,
+    wrapped: wrappedAt !== null,
+    worked: !!finished || totalLogged(db, today) > 0,
+    lastOpen: lastOpenDay(db, today),
+  };
 }

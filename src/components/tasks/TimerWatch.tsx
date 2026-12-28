@@ -2,29 +2,35 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStored } from "@/components/chat/useStored";
+import { DayPrompt } from "@/components/day/DayPrompt";
 import { Button } from "@/components/ui/button";
+import type { DayState, DayTimes } from "@/lib/remind";
 import { needsStopAnswer, nudgeDueAt, parseNudge, runningText, type Running } from "@/lib/timer";
-import { cn } from "@/lib/utils";
 import { stopAskedTimerAction } from "@/server/tasks/actions";
 import { showAfterStop, stopText, useAfterStop } from "./AfterStop";
-import { answerNudge, notifyOnce, NUDGE_KEY, REMIND_KEY } from "./nudge";
+import { answerNudge, notifyDayOnce, notifyOnce, NUDGE_KEY, REMIND_KEY, useDayTime } from "./nudge";
+import { BannerActions, ReminderBanner } from "./ReminderBanner";
 import { StopQuestion } from "./StopQuestion";
 import { keepFocus } from "./taskDialog";
 
 const CHECK_MS = 30_000;
 
-/** Asks "Still working?" about a timer that may be forgotten. `renderedAt` changes with every task action, because each one renders the layout again, and that is when to check again. */
+/** Asks "Still working?" about a timer that may be forgotten, and to plan and wrap up the day. `renderedAt` changes with every task action, because each one renders the layout again, and that is when to check again. */
 export function TimerWatch({ renderedAt }: { renderedAt: number }) {
   const [remind] = useStored(REMIND_KEY, "on");
-  return remind === "off" ? null : <Watch renderedAt={renderedAt} />;
+  const [plan, wrap] = [useDayTime("plan"), useDayTime("wrap")];
+  const timerOn = remind !== "off";
+  return timerOn || plan || wrap ? <Watch renderedAt={renderedAt} timerOn={timerOn} times={{ plan, wrap }} /> : null;
 }
 
-function Watch({ renderedAt }: { renderedAt: number }) {
+/** `timerOn` is the switch for "Still working?". */
+function Watch({ renderedAt, timerOn, times }: { renderedAt: number; timerOn: boolean; times: DayTimes }) {
   const path = usePathname();
   const router = useRouter();
   const [running, setRunning] = useState<Running | null>(null);
+  const [day, setDay] = useState<DayState | null>(null);
   // Null until the first check: the server cannot know the time in the browser.
   const [now, setNow] = useState<number | null>(null);
   const [nudge] = useStored(NUDGE_KEY, "");
@@ -43,6 +49,12 @@ function Watch({ renderedAt }: { renderedAt: number }) {
     setAsk(null);
     setStoppedId("");
   }
+  // Another tab can switch the timer reminder off while this one asks.
+  if (!timerOn && (ask || error || stoppedId)) {
+    setAsk(null);
+    setError(null);
+    setStoppedId("");
+  }
 
   /** One request at a time: a new one replaces the one under way, which may be older than a timer action. */
   const check = useCallback(async () => {
@@ -50,10 +62,14 @@ function Watch({ renderedAt }: { renderedAt: number }) {
     const { signal } = (request.current = new AbortController());
     try {
       const res = await fetch("/api/timer", { signal });
-      const found: Running | null = res.ok ? (await res.json()).running : null;
+      const found: { running: Running | null; day: DayState | null } = res.ok ? await res.json() : { running: null, day: null };
       if (signal.aborted) return;
-      if (res.ok || res.status === 401) setRunning(found);
-      if (found) void notifyOnce(found);
+      if (res.ok || res.status === 401) {
+        setRunning(found.running);
+        setDay(found.day);
+      }
+      if (found.running) void notifyOnce(found.running);
+      if (found.day) void notifyDayOnce(found.day);
     } catch {
       // The server cannot be reached: what was known is probably still true.
     }
@@ -61,7 +77,7 @@ function Watch({ renderedAt }: { renderedAt: number }) {
   }, []);
 
   useEffect(() => {
-    // Not at once: when the reminder is switched off, this unmounts right after the page loads.
+    // Not at once: when every reminder is switched off, this unmounts right after the page loads.
     const first = setTimeout(check);
     const every = setInterval(check, CHECK_MS);
     const onVisible = () => document.visibilityState === "visible" && void check();
@@ -74,7 +90,7 @@ function Watch({ renderedAt }: { renderedAt: number }) {
     };
   }, [renderedAt, check]);
 
-  const due = running && now !== null && now >= nudgeDueAt(running, parseNudge(nudge)) ? running : null;
+  const due = timerOn && running && now !== null && now >= nudgeDueAt(running, parseNudge(nudge)) ? running : null;
   if (due && stoppedId) setStoppedId("");
 
   function closeAsk() {
@@ -123,19 +139,14 @@ function Watch({ renderedAt }: { renderedAt: number }) {
 
   return (
     <>
-      {/* In the page's flow below the header, so it covers neither the header nor the chat button. */}
-      <section
-        ref={section}
-        aria-label={announce ? "Timer reminder" : undefined}
-        className={cn("sticky top-3 z-20 mx-4 md:mx-6", announce && "hud-overlay mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-3")}
-      >
+      <ReminderBanner ref={section} label="Timer reminder" shown={!!announce}>
         <p className="min-w-0 flex-1 basis-60 text-sm wrap-anywhere">
           {/* Always on the page, so that new text is announced. The minutes stay outside: they would be read out each time. */}
           <span role="status">{announce}</span>
           {due && ` ${runningText(due, now!)}`}
         </p>
         {due && (
-          <Actions key={due.id} taskId={due.id} section={section} busy={busy}>
+          <BannerActions key={due.id} taskId={due.id} section={section} busy={busy}>
             <Button size="sm" onClick={() => keepGoing(due)}>
               Keep going
             </Button>
@@ -145,24 +156,25 @@ function Watch({ renderedAt }: { renderedAt: number }) {
             <Button size="sm" variant="ghost" aria-disabled={busy} onClick={(e) => !busy && setAsk({ ...due, opener: e.currentTarget })}>
               I stopped earlier…
             </Button>
-          </Actions>
+          </BannerActions>
         )}
         {note && (
-          <Actions taskId={note.task.id} section={section}>
+          <BannerActions taskId={note.task.id} section={section}>
             <Button asChild size="sm" variant="link">
               <Link href="/">What did you finish?</Link>
             </Button>
             <Button size="sm" variant="ghost" aria-label="Dismiss this note" onClick={() => setStoppedId("")}>
               Dismiss
             </Button>
-          </Actions>
+          </BannerActions>
         )}
         {due && error?.startedAt === due.startedAt && (
           <p role="alert" className="basis-full text-xs text-danger">
             {error.message}
           </p>
         )}
-      </section>
+      </ReminderBanner>
+      <DayPrompt state={day} times={times} now={now} hidden={!!announce} />
       {ask && (
         <StopQuestion
           title={ask.title}
@@ -177,21 +189,5 @@ function Watch({ renderedAt }: { renderedAt: number }) {
         />
       )}
     </>
-  );
-}
-
-function Actions({ taskId, section, busy, children }: { taskId: string; section: React.RefObject<HTMLElement | null>; busy?: boolean; children: React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  // Runs just before the buttons leave the page, whatever the reason: this tab, another tab or the server.
-  useLayoutEffect(() => {
-    const [el, reminder] = [box.current, section.current];
-    return () => {
-      if (el?.contains(document.activeElement)) keepFocus(taskId, null, reminder);
-    };
-  }, [taskId, section]);
-  return (
-    <div ref={box} className={cn("touch-targets flex flex-wrap gap-2", busy && "opacity-60")}>
-      {children}
-    </div>
   );
 }
