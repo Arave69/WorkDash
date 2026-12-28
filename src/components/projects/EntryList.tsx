@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
+import { NoteLink } from "@/components/day/NoteLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -135,6 +136,7 @@ function EntryRow({
   return (
     <li className={`space-y-1 rounded-md border border-border p-2 ${pending ? "opacity-60" : ""}`}>
       <p className="whitespace-pre-wrap break-words text-sm">{entry.text}</p>
+      {entry.url && <NoteLink url={entry.url} />}
       {entry.kind === "problem" && entry.solution && (
         <p className="whitespace-pre-wrap break-words text-sm text-text-muted">
           <span className="font-medium">Fix:</span> {entry.solution}

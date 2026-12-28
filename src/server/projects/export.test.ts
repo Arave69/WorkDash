@@ -36,6 +36,15 @@ describe("projectMarkdown", () => {
     expect(md).toContain("[Repo](https://example.com/r)");
   });
 
+  it("puts the link of a learning or outcome after its text", () => {
+    const p = createProject(db, { name: "Linked" });
+    addEntry(db, p.id, { kind: "learning", text: "L", url: "https://x.test/" });
+    addEntry(db, p.id, { kind: "outcome", text: "O", url: "https://y.test/" });
+    const md = projectMarkdown(getProject(db, p.id)!, { includeCode: false });
+    expect(md).toContain("- L (https://x.test/)");
+    expect(md).toContain("- O (https://y.test/)");
+  });
+
   it("code is left out unless asked", () => {
     const d = getProject(db, full())!;
     const off = projectMarkdown(d, { includeCode: false });

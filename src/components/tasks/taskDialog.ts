@@ -7,6 +7,7 @@ type Request = { task: TaskView; opener: HTMLElement | null } & (
   | { kind: "time"; onSaved?: () => void }
   | { kind: "duration" }
   | { kind: "day" }
+  | { kind: "note"; day: string; projects: Option[] }
 );
 export type TaskDialog = Request & { seq: number; open: boolean };
 

@@ -13,6 +13,7 @@ import { countBullets } from "@/server/resume/service";
 import { growthCounts, labCounts } from "@/server/today/stats";
 import { todayKL } from "@/lib/dates";
 import { HudPanel } from "@/components/ui/hud-panel";
+import { NoteButton } from "@/components/day/NoteDialog";
 import { PlanPanel } from "@/components/day/PlanPanel";
 import { PlanLink } from "@/components/day/StartDayButton";
 import { TodayTasks } from "@/components/today/TodayTasks";
@@ -53,6 +54,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
       <div className="flex gap-2">
         <DayStrip total={stats.total} completionPct={stats.completionPct} />
         <ReminderSettings />
+        <NoteButton day={today} projects={projects} />
       </div>
       {planning && (
         <PlanPanel day={today} estimateMin={stats.estimateMin} earlier={withDetails(db, earlier, today)} dueSoon={withDetails(db, dueSoon, today)} {...options}>

@@ -203,6 +203,7 @@ export function TaskRow({ task, goals, planItems, projects, showSchedule, choice
               <DropdownMenuItem onSelect={() => (wantsEstimate.current = true)}>{task.estimateMin == null ? "Add estimate" : "Change estimate"}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => openDialog("time")}>Time…</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => openTaskDialog({ kind: "edit", task, goals, planItems, projects, opener: moreButton.current })}>Edit…</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openTaskDialog({ kind: "note", task, day: todayKL(), projects, opener: moreButton.current })}>Add a learning or result…</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"

@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { NoteDialog } from "@/components/day/NoteDialog";
 import { DurationDialog } from "./DurationDialog";
 import { clearTaskDialog, closeTaskDialog, getTaskDialog, keepFocus, watchTaskDialog } from "./taskDialog";
 import { PickDayDialog } from "./TaskDay";
@@ -30,5 +31,6 @@ export function TaskDialogs() {
   if (d.kind === "edit") return <TaskEditDialog key={d.seq} {...props} goals={d.goals} planItems={d.planItems} projects={d.projects} />;
   if (d.kind === "time") return <TimeLogDialog key={d.seq} {...props} onSaved={d.onSaved} />;
   if (d.kind === "duration") return <DurationDialog key={d.seq} {...props} />;
+  if (d.kind === "note") return <NoteDialog key={d.seq} {...props} day={d.day} projects={d.projects} />;
   return <PickDayDialog key={d.seq} {...props} />;
 }
