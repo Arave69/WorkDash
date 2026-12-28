@@ -95,7 +95,9 @@ export function useTaskActions(task: TaskView) {
       });
   }
 
-  const setDone = (done: boolean) => void act({ run: (stop) => setTaskStatusAction(task.id, done ? "done" : "todo", stop) }, done ? task.timerStartedAt : null);
+  // Ticking can take the row off its list, so focus needs a home, as after a day change.
+  const setDone = (done: boolean) =>
+    void act({ run: (stop) => setTaskStatusAction(task.id, done ? "done" : "todo", stop), then: () => keepFocus(task.id) }, done ? task.timerStartedAt : null);
 
   const toggleTimer = () =>
     void (task.timerStartedAt != null

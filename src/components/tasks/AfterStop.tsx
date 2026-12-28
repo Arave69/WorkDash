@@ -73,7 +73,8 @@ export function OrphanAfterStops({ visibleIds }: { visibleIds: string[] }) {
               stop={s}
               onClose={() => {
                 // There is no row to go back to, so the field for the next task takes focus.
-                const field = box.current?.parentElement?.querySelector("input");
+                // Not one inside the box: those leave with the question.
+                const field = [...(box.current?.parentElement?.querySelectorAll("input") ?? [])].find((i) => !box.current!.contains(i));
                 if (field) field.focus();
                 else keepFocus("");
                 clearAfterStop(s.task.id);
