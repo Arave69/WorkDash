@@ -3,6 +3,7 @@ import { createDb, type Db } from "@/server/db/client";
 import { resumeBullets } from "@/server/db/schema";
 import { createProject } from "@/server/projects/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
+import { educationInput, experienceInput } from "./schemas";
 import {
   countBullets,
   createBullet,
@@ -118,4 +119,12 @@ SQL, Python`,
     createBullet(db, { text: "B", experienceId: null });
     expect(countBullets(db)).toBe(2);
   });
+});
+
+it("jobs and studies may date from before 2000, but not from an impossible day", () => {
+  const job = { company: "C", role: "R", startDate: "1995-01-01" };
+  const study = { institution: "I", qualification: "Q" };
+  expect(experienceInput.safeParse({ ...job, endDate: "1999-12-31" }).success).toBe(true);
+  expect(educationInput.safeParse({ ...study, startDate: "1995-01-01", endDate: "1999-12-31" }).success).toBe(true);
+  expect(educationInput.safeParse({ ...study, endDate: "2026-02-31" }).success).toBe(false);
 });

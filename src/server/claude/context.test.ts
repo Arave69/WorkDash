@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createDb } from "@/server/db/client";
-import { createEmailTasks, createTask } from "@/server/tasks/service";
+import { addLog } from "@/server/tasks/log";
+import { createEmailTasks, createTask, setDuration, setTaskStatus } from "@/server/tasks/service";
+import { addStep } from "@/server/tasks/steps";
 import { createGoal, updateGoal } from "@/server/goals/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
 import { addEntry, createProject, setProjectTags, updateProject } from "@/server/projects/service";
@@ -44,6 +46,20 @@ describe("buildContext", () => {
     expect(ctx).toContain(task.title);
     expect(ctx).not.toContain("Secret email task");
     expect(ctx).not.toContain("From: X");
+  });
+
+  it("gets nothing new from multi-day tasks, finished tasks, steps or logged time", () => {
+    const { db, task } = seed();
+    const before = buildContext(db, today);
+    const week = createTask(db, { title: "Week-long task", scheduledFor: "2026-12-01" });
+    setDuration(db, week.id, 5, false, today);
+    setTaskStatus(db, createTask(db, { title: "Finished backlog task" }).id, "done", Date.parse(`${today}T09:00:00+08:00`));
+    addStep(db, task.id, "Check the source");
+    addLog(db, task.id, { day: today, minutes: 20 });
+    const [email] = createEmailTasks(db, [{ title: "Secret email task", dueDate: null, priority: 1, notes: null }], today);
+    setDuration(db, email.id, 5, false, today);
+    addStep(db, email.id, "Secret step");
+    expect(buildContext(db, today)).toBe(before);
   });
 
   it("is capped at 8000 chars", () => {

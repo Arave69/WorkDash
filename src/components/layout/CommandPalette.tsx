@@ -34,6 +34,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const pending = useRef<(() => void) | null>(null);
+  const opener = useRef<HTMLElement>(null);
   const listId = useId();
 
   useEffect(() => {
@@ -96,12 +97,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         showCloseButton={false}
         aria-describedby={undefined}
         className="top-[16%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg"
+        onOpenAutoFocus={() => (opener.current = document.activeElement as HTMLElement)}
+        // There is no trigger to return to, and the palette can open over another dialog.
         onCloseAutoFocus={(e) => {
           const run = pending.current;
           pending.current = null;
-          if (!run) return;
           e.preventDefault();
-          run();
+          if (run) run();
+          else if (opener.current?.isConnected) opener.current.focus();
         }}
       >
         <DialogTitle className="sr-only">Go to</DialogTitle>

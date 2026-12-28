@@ -12,13 +12,13 @@ export function KpiTiles({ stats, overdue, index = 0 }: { stats: Stats; overdue:
   const over = estimateMin > 0 && actualMin > estimateMin;
   const tiles = [
     { label: "Done today", icon: CircleCheckIcon, value: done, sub: total ? `${completionPct}% of today's plan` : "Nothing planned yet" },
-    { label: "Planned", icon: ListTodoIcon, value: total, sub: estimateMin ? `${fmtMin(estimateMin)} estimated` : "No time estimates yet" },
+    { label: "Planned", icon: ListTodoIcon, value: total, sub: estimateMin ? `${fmtMin(estimateMin)} estimated` : "No estimated time left" },
     {
       label: "Time spent",
       icon: TimerIcon,
       value: actualMin,
       format: "min" as const,
-      sub: over ? `${fmtMin(actualMin - estimateMin)} over the ${fmtMin(estimateMin)} plan` : estimateMin ? `of ${fmtMin(estimateMin)} planned` : "Logged on today's tasks",
+      sub: over ? `${fmtMin(actualMin - estimateMin)} over the ${fmtMin(estimateMin)} plan` : estimateMin ? `of ${fmtMin(estimateMin)} planned` : "Logged today",
       warn: over,
     },
     { label: "Overdue", icon: CalendarClockIcon, value: overdue, sub: overdue ? "Past their due date" : "Nothing past due", danger: overdue > 0 },

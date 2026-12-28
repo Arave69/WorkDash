@@ -319,7 +319,7 @@
   }
   /* Touch screens: controls in a .touch-targets group get a 44px hit height. */
   @media (pointer: coarse) {
-    .touch-targets :is(button, select, a) {
+    .touch-targets :is(button:not([role="checkbox"]), input:not([type="checkbox"], [type="radio"]), select, a) {
       min-height: 44px;
     }
   }

@@ -46,8 +46,12 @@ export const tasks = sqliteTable(
     status: text("status", { enum: ["todo", "in_progress", "done"] }).notNull().default("todo"),
     priority: integer("priority").notNull().default(2),
     scheduledFor: text("scheduled_for"),
+    endDate: text("end_date"),
+    includeWeekends: integer("include_weekends", { mode: "boolean" }).notNull().default(false),
+    movedCount: integer("moved_count").notNull().default(0),
     dueDate: text("due_date"),
     estimateMin: integer("estimate_min"),
+    // Time recorded before work_log existed; new time goes to work_log only.
     actualMin: integer("actual_min").notNull().default(0),
     timerStartedAt: integer("timer_started_at"),
     goalId: text("goal_id").references(() => goals.id, { onDelete: "set null" }),
@@ -214,6 +218,7 @@ export const projects = sqliteTable("projects", {
   targetDate: text("target_date"),
   goalId: text("goal_id").references(() => goals.id, { onDelete: "set null" }),
   hiddenFromClaude: integer("hidden_from_claude", { mode: "boolean" }).notNull().default(false),
+  isPersonal: integer("is_personal", { mode: "boolean" }).notNull().default(false),
   ...timestamps,
 });
 
@@ -226,6 +231,9 @@ export const projectEntries = sqliteTable("project_entries", {
   text: text("text").notNull(),
   // Problems only: the fix.
   solution: text("solution"),
+  url: text("url"),
+  // The day it belongs to; null means the day it was created.
+  loggedOn: text("logged_on"),
   sortOrder: integer("sort_order").notNull().default(0),
   ...timestamps,
 });
@@ -324,6 +332,62 @@ export const claudeShares = sqliteTable("claude_shares", {
   createdAt: integer("created_at").notNull().$defaultFn(() => Date.now()),
 });
 
+export const workLog = sqliteTable(
+  "work_log",
+  {
+    id: id(),
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    projectId: text("project_id").references(() => projects.id, { onDelete: "set null" }),
+    // Only filled when a deleted project's name is kept.
+    projectName: text("project_name"),
+    title: text("title").notNull(),
+    day: text("day").notNull(),
+    minutes: integer("minutes").notNull(),
+    // Both null for time added by hand.
+    startedAt: integer("started_at"),
+    endedAt: integer("ended_at"),
+    ...timestamps,
+  },
+  (t) => [index("work_log_day_idx").on(t.day), index("work_log_task_idx").on(t.taskId)],
+);
+
+export const taskSteps = sqliteTable(
+  "task_steps",
+  {
+    id: id(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    doneAt: integer("done_at"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [index("task_steps_task_idx").on(t.taskId)],
+);
+
+export const dayNotes = sqliteTable(
+  "day_notes",
+  {
+    id: id(),
+    day: text("day").notNull(),
+    kind: text("kind", { enum: ["learning", "result"] }).notNull(),
+    text: text("text").notNull(),
+    url: text("url"),
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    // Only filled when a deleted project's name is kept.
+    projectName: text("project_name"),
+    ...timestamps,
+  },
+  (t) => [index("day_notes_day_idx").on(t.day)],
+);
+
+export const dayLogs = sqliteTable("day_logs", {
+  day: text("day").primaryKey(),
+  plannedAt: integer("planned_at"),
+  wrappedAt: integer("wrapped_at"),
+});
+
 export type Goal = typeof goals.$inferSelect;
 export type PlanItem = typeof planItems.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
@@ -346,3 +410,7 @@ export type ProjectLink = typeof projectLinks.$inferSelect;
 export type ProjectScreenshot = typeof projectScreenshots.$inferSelect;
 export type Snippet = typeof snippets.$inferSelect;
 export type Tag = typeof tags.$inferSelect;
+export type WorkLog = typeof workLog.$inferSelect;
+export type TaskStep = typeof taskSteps.$inferSelect;
+export type DayNote = typeof dayNotes.$inferSelect;
+export type DayLog = typeof dayLogs.$inferSelect;

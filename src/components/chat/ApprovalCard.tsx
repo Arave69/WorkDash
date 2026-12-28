@@ -17,6 +17,10 @@ export function ApprovalCard({ card, onResolved }: { card: CardView; onResolved:
     try {
       const res = await fetch(`/api/suggestions/${card.id}/${action}`, { method: "POST" });
       if (!res.ok) setErr(res.status === 401 ? "Session ended. Sign in again." : `Request failed (${res.status})`);
+      else {
+        const result = await res.json();
+        if (result.status === "blocked") setErr(result.error);
+      }
     } catch {
       setErr("Network error");
     } finally {

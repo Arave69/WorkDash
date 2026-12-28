@@ -1,3 +1,5 @@
+import { isPlanDate } from "./dates";
+
 export const MAX_EMAIL_TASKS = 20;
 export const FIELD_MAX = 300;
 
@@ -23,10 +25,7 @@ const KEYS = ["TASK", "DUE", "PRIORITY", "FROM", "SUBJECT", "ATTACHMENTS"];
 
 function parseDue(v: string): { dueDate: string | null; dueIgnored: boolean } {
   if (v === "" || v.toLowerCase() === "none") return { dueDate: null, dueIgnored: false };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
-    const d = new Date(`${v}T00:00:00Z`);
-    if (!Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v) return { dueDate: v, dueIgnored: false };
-  }
+  if (isPlanDate(v)) return { dueDate: v, dueIgnored: false };
   return { dueDate: null, dueIgnored: true };
 }
 

@@ -1,8 +1,11 @@
 import { z } from "zod";
-import { dateInput, idInput } from "@/server/tasks/schemas";
+import { isRealDate } from "@/lib/dates";
+import { idInput } from "@/server/tasks/schemas";
 
 import { httpUrl } from "@/server/growth/schemas";
 
+// Not dateInput: jobs and studies can date from before 2000.
+const pastDate = z.string().refine(isRealDate, "Use a real date (YYYY-MM-DD)").nullable();
 const text = (max: number) => z.string().trim().max(max).nullable().optional();
 
 export const profileInput = z.object({
@@ -18,15 +21,15 @@ export const experienceInput = z.object({
   role: z.string().trim().min(1).max(200),
   location: text(120),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  endDate: dateInput.optional(),
+  endDate: pastDate.optional(),
 });
 
 export const educationInput = z.object({
   institution: z.string().trim().min(1).max(200),
   qualification: z.string().trim().min(1).max(200),
   field: text(200),
-  startDate: dateInput.optional(),
-  endDate: dateInput.optional(),
+  startDate: pastDate.optional(),
+  endDate: pastDate.optional(),
 });
 
 export const bulletInput = z.object({

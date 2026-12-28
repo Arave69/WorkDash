@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, monthRange, todayKL, weekRange } from "./dates";
+import { addDays, dayStartMs, isRealDate, isWeekend, monthRange, todayKL, weekRange, klInput, klInputMs } from "./dates";
 
 describe("weekRange", () => {
   it("runs Monday to Sunday", () => expect(weekRange("2026-12-09")).toEqual(["2026-12-07", "2026-12-13"]));
@@ -28,4 +28,32 @@ describe("addDays", () => {
   it("goes back across a short month", () => {
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
   });
+});
+
+describe("isRealDate", () => {
+  it.each(["2026-12-07", "2028-02-29"])("accepts %s", (d) => expect(isRealDate(d)).toBe(true));
+  it.each(["2026-02-31", "2026-02-29", "2026-13-01", "2026-12-00", "2026-12-7", "Friday", ""])("rejects %j", (d) =>
+    expect(isRealDate(d)).toBe(false),
+  );
+});
+
+describe("isWeekend", () => {
+  it("is Saturday and Sunday only", () => {
+    const week = Array.from({ length: 7 }, (_, i) => isWeekend(addDays("2026-12-07", i)));
+    expect(week).toEqual([false, false, false, false, false, true, true]);
+  });
+});
+
+describe("dayStartMs", () => {
+  it("is midnight in Kuala Lumpur", () => expect(dayStartMs("2026-12-07")).toBe(Date.UTC(2026, 11, 6, 16)));
+});
+
+describe("klInput", () => {
+  it("writes a moment as Kuala Lumpur date and time, to the minute", () => {
+    expect(klInput(Date.parse("2026-12-02T16:30:59Z"))).toBe("2026-12-03T00:30");
+  });
+  it("reads it back as Kuala Lumpur time", () => {
+    expect(klInputMs("2026-12-03T00:30")).toBe(Date.parse("2026-12-02T16:30:00Z"));
+  });
+  it("gives NaN for an empty value", () => expect(klInputMs("")).toBeNaN());
 });
