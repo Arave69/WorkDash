@@ -6,6 +6,7 @@ import type { Option } from "@/components/tasks/TaskEditDialog";
 import { useHeldClose } from "@/components/tasks/useHeldClose";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { noteProjectId } from "@/lib/emailTasks";
 import type { TaskView } from "@/server/tasks/view";
 import { NoteForm } from "./NoteForm";
 
@@ -21,7 +22,6 @@ type Props = {
 
 export function NoteDialog({ day, projects, task, open, onOpenChange, onCloseAutoFocus, trigger }: Props) {
   const held = useHeldClose(onOpenChange);
-  // An email task's project is not taken over: the note could reach Claude.
   const fromEmail = task?.source === "email";
   return (
     <Dialog open={open} onOpenChange={held.onOpenChange}>
@@ -38,7 +38,7 @@ export function NoteDialog({ day, projects, task, open, onOpenChange, onCloseAut
           {task && <DialogDescription className="wrap-anywhere">{task.title}</DialogDescription>}
         </DialogHeader>
         {fromEmail && <p className="text-xs text-text-muted">This task came from email. Choose a project only if the note may be kept there.</p>}
-        <NoteForm day={day} projects={projects} projectId={fromEmail ? null : task?.projectId} taskId={task?.id} hold={held.hold} />
+        <NoteForm day={day} projects={projects} projectId={noteProjectId(task)} taskId={task?.id} hold={held.hold} />
         {held.status}
       </DialogContent>
     </Dialog>

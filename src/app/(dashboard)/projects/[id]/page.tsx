@@ -60,7 +60,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           <ProjectForm project={p} goals={options.goals} />
           <StartFromDialog projectId={p.id} defaultName={p.name} />
           <ExportDialog projectId={p.id} projectName={p.name} />
-          <DeleteProjectButton projectId={p.id} name={p.name} hidden={p.hiddenFromClaude} />
+          <DeleteProjectButton projectId={p.id} name={p.name} hidden={p.hiddenFromClaude} hasTasks={tasks.length > 0} />
           {/* Ids and the visible flag only: the server builds the content and re-checks visibility. */}
           <AskClaudeButton target={{ kind: "project", id: p.id }} visible={isProjectVisible(p)} />
           <ProjectHelpers projectId={p.id} visible={isProjectVisible(p)} />

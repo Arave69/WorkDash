@@ -139,10 +139,24 @@ function Alert({ message }: { message: string | null }) {
 type LogPatch = { day?: string; minutes?: number };
 
 /** One log line. `title` goes into the accessible names where the line is not already under its task. */
-export function Entry({ row, title, onSave, onDelete }: { row: WorkLog; title?: string; onSave: (patch: LogPatch) => Promise<string | null>; onDelete: () => Promise<string | null> }) {
+export function Entry({
+  row,
+  title,
+  onSave,
+  onDelete,
+  initialError = null,
+  focusDelete,
+}: {
+  row: WorkLog;
+  title?: string;
+  onSave: (patch: LogPatch) => Promise<string | null>;
+  onDelete: () => Promise<string | null>;
+  initialError?: string | null;
+  focusDelete?: boolean;
+}) {
   const [day, setDay] = useDraft(row.day);
   const [minutes, setMinutes] = useDraft(String(row.minutes));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(initialError);
 
   const of = title === undefined ? "" : ` of "${title}"`;
 
@@ -172,7 +186,7 @@ export function Entry({ row, title, onSave, onDelete }: { row: WorkLog; title?: 
       >
         <Input type="date" aria-label={`Day of the ${row.minutes} minute entry${of}`} max={todayKL()} value={day} onChange={(e) => setDay(e.target.value)} className="flex-1" />
         <Input type="number" aria-label={`Minutes on ${row.day}${of}`} min={1} max={1440} value={minutes} onChange={(e) => setMinutes(e.target.value)} className="w-20" />
-        <Button type="button" size="icon-sm" variant="ghost" aria-label={`Delete ${row.minutes} minutes on ${row.day}${of}`} onClick={async () => setError(await onDelete())}>
+        <Button type="button" size="icon-sm" variant="ghost" autoFocus={focusDelete} aria-label={`Delete ${row.minutes} minutes on ${row.day}${of}`} onClick={async () => setError(await onDelete())}>
           <Trash2Icon />
         </Button>
         {/* Lets Enter submit a form with two fields. */}

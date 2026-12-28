@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { deleteProjectAction } from "@/server/projects/actions";
 
-export function DeleteProjectButton({ projectId, name, hidden }: { projectId: string; name: string; hidden: boolean }) {
+export function DeleteProjectButton({ projectId, name, hidden, hasTasks }: { projectId: string; name: string; hidden: boolean; hasTasks: boolean }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -37,6 +37,7 @@ export function DeleteProjectButton({ projectId, name, hidden }: { projectId: st
             &ldquo;{name}&rdquo; will be deleted. This cannot be undone.
           </DialogDescription>
         </DialogHeader>
+        {hidden && hasTasks && <p className="text-sm">Its tasks stay, and Claude can then see them. If they are private, delete them first.</p>}
         <Label className="flex items-center gap-2 font-normal pointer-coarse:min-h-11">
           <Checkbox checked={keep} onCheckedChange={(v) => setChoice(v === true)} />
           Keep its learnings and results in the Log

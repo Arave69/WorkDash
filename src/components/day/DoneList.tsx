@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { Entry } from "@/components/tasks/TimeLogDialog";
 import { stepError } from "@/components/tasks/stepError";
 import { keepFocus, openTaskDialog } from "@/components/tasks/taskDialog";
 import { Button } from "@/components/ui/button";
 import { fmtMin } from "@/lib/format";
+import { useUndoable } from "@/lib/useUndoable";
+import type { WorkLog } from "@/server/db/schema";
 import type { DoneItem } from "@/server/day/log";
 import { deleteLogAction, updateLogAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
@@ -18,12 +21,53 @@ async function save(change: Promise<string | null>) {
   return message;
 }
 
+/** A deleted task has no "Add time" to bring an entry back, so its delete can be undone. */
+function DeletedTaskEntry({ row, title }: { row: WorkLog; title: string }) {
+  const [error, setError] = useState<string | null>(null);
+  const removal = useUndoable(async () => {
+    const message = await save(deleteLogAction(row.id).then(() => null));
+    setError(message);
+    // A refusal brings the entry back.
+    if (message !== null) throw new Error(message);
+  });
+
+  // The form is gone while the delete waits, so it cannot save on blur.
+  if (removal.state !== "idle")
+    return (
+      <li className="flex items-center gap-2 text-sm text-text-muted">
+        <span role="status" className="min-w-0 flex-1 truncate">
+          Deleted.
+        </span>
+        {removal.state === "armed" && (
+          <Button size="sm" variant="ghost" autoFocus aria-label={`Undo delete of ${row.minutes} minutes on ${row.day} of "${title}"`} onClick={removal.undo}>
+            Undo
+          </Button>
+        )}
+      </li>
+    );
+
+  return (
+    <Entry
+      row={row}
+      title={title}
+      initialError={error}
+      focusDelete={removal.restored}
+      onSave={(patch) => save(updateLogAction(row.id, patch))}
+      onDelete={async () => {
+        setError(null);
+        removal.arm();
+        return null;
+      }}
+    />
+  );
+}
+
 export function DoneList({ day, items }: { day: string; items: Item[] }) {
   if (!items.length) return <p className="text-sm text-text-muted">No finished tasks, steps or time on this day.</p>;
   return (
     <ul className="space-y-2">
       {items.map(({ task, title, projectName, finished, minutes, steps, logs }) => (
-        <li key={task?.id ?? logs[0].id} className="touch-targets space-y-1 rounded-md border border-border p-2">
+        <li key={task?.id ?? JSON.stringify([title, logs[0].projectId, projectName])} className="touch-targets space-y-1 rounded-md border border-border p-2">
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1">
               <p className="break-words text-sm">{title}</p>
@@ -55,7 +99,7 @@ export function DoneList({ day, items }: { day: string; items: Item[] }) {
           {!task && (
             <ul aria-label={`Time entries of "${title}"`} className="space-y-2">
               {logs.map((r) => (
-                <Entry key={r.id} row={r} title={title} onSave={(patch) => save(updateLogAction(r.id, patch))} onDelete={() => save(deleteLogAction(r.id).then(() => null))} />
+                <DeletedTaskEntry key={r.id} row={r} title={title} />
               ))}
             </ul>
           )}

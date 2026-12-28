@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GEMINI_PROMPT, emailNotes, parseGeminiTasks } from "./emailTasks";
+import { GEMINI_PROMPT, emailNotes, parseGeminiTasks, noteProjectId } from "./emailTasks";
 
 const LINE = "TASK: Send SLA report | DUE: 2026-12-10 | PRIORITY: 1 | FROM: Aisha <aisha@x.com> | SUBJECT: Q4 SLA | ATTACHMENTS: Q4-SLA.pdf";
 
@@ -64,4 +64,10 @@ describe("tolerance", () => {
     expect(parseGeminiTasks("FOO: bar | TASK: A").tasks).toHaveLength(0));
   it.each([["1 (high)", 1], ["1 high", 1], ["High", 1], ["low", 3], ["medium", 2], ["5", 2]])("priority %s -> %s", (p, n) =>
     expect(parseGeminiTasks(`TASK: A | PRIORITY: ${p}`).tasks[0].priority).toBe(n));
+});
+
+it("keeps an email task's note off the task's project", () => {
+  expect(noteProjectId({ source: "email", projectId: "p1" })).toBeNull();
+  expect(noteProjectId({ source: "manual", projectId: "p1" })).toBe("p1");
+  expect(noteProjectId(undefined)).toBeNull();
 });
