@@ -29,6 +29,7 @@ it("finds the last day with activity that was not wrapped", () => {
   markWrapped(db, "2026-12-11", 1);
   expect(lastOpenDay(db, "2026-12-14")).toBeNull(); // older days are not brought up
 });
+
 it("says what the reminders need to know about today", () => {
   const nothing = { today: D, planned: false, wrapped: false, worked: false, lastOpen: null };
   expect(dayState(db, D)).toEqual(nothing);

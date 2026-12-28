@@ -31,6 +31,14 @@ it("brings up the last open day once, without a notification", () => {
   expect(ask("08:00", { today: "2026-12-12", lastOpen })).toBe("wrap:2026-12-04");
 });
 
+it("does not ask for the plan once today's wrap-up was put off", () => {
+  const skipped = [`wrap:${D}`];
+  expect(ask("18:00", {}, skipped)).toBeNull();
+  expect(ask("12:00", {}, skipped)).toBeNull();
+  expect(ask("18:00", { lastOpen: "2026-12-04" }, skipped)).toBe("wrap:2026-12-04");
+  expect(ask("09:00", {}, ["wrap:2026-12-04"])).toBe(`plan:${D}!`); // an earlier day says nothing about today
+});
+
 it("follows the switches, and drops a state from yesterday", () => {
   expect(ask("18:00", { lastOpen: "2026-12-04", planned: true }, [], { plan: "09:00", wrap: null })).toBeNull();
   expect(dayPrompt(s, times, at("2026-12-08", "09:30"), [])).toBeNull();

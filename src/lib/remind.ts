@@ -17,9 +17,11 @@ export function dayPrompt(s: DayState, times: DayTimes, nowMs: number, skipped: 
   const [today, time] = klInput(nowMs).split("T");
   if (s.today !== today) return null;
   const due = (at: string | null) => at !== null && time >= at && !isWeekend(today);
+  const wrapToday: DayPrompt = { kind: "wrap", day: today, notify: true };
   const prompts: DayPrompt[] = [];
-  if (due(times.wrap) && s.worked && !s.wrapped) prompts.push({ kind: "wrap", day: today, notify: true });
-  if (due(times.plan) && !s.planned && !s.wrapped) prompts.push({ kind: "plan", day: today, notify: true });
+  if (due(times.wrap) && s.worked && !s.wrapped) prompts.push(wrapToday);
+  // Once the wrap-up was put off, the day is over and needs no plan.
+  if (due(times.plan) && !s.planned && !s.wrapped && !skipped.includes(promptKey(wrapToday))) prompts.push({ kind: "plan", day: today, notify: true });
   if (times.wrap !== null && s.lastOpen !== null) prompts.push({ kind: "wrap", day: s.lastOpen, notify: false });
   return prompts.find((p) => !skipped.includes(promptKey(p))) ?? null;
 }

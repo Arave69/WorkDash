@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BellIcon } from "lucide-react";
 import { useStored } from "@/components/chat/useStored";
 import { DAY_REMINDERS, NOTIFY_KEY, REMIND_KEY } from "@/components/tasks/nudge";
@@ -51,10 +51,28 @@ function Switch({ label, name }: { label: string; name: string }) {
 
 function DayReminder({ label, on, at, time }: { label: string; on: string; at: string; time: string }) {
   const [value, setValue] = useStored(at, time);
+  const [typed, setTyped] = useState<string | null>(null);
+  // The same as `typed`, for the moment the field leaves the page. Null: nothing to save.
+  const unsaved = useRef<string | null>(null);
+
+  function type(v: string) {
+    unsaved.current = v;
+    setTyped(v);
+  }
+  // Not on every change: typing 18:00 passes through 01:00, and a reminder would act on it.
+  const save = useCallback(() => {
+    if (unsaved.current === null) return;
+    setValue(timeOr(unsaved.current, time));
+    unsaved.current = null;
+    setTyped(null);
+  }, [setValue, time]);
+  // Closing the dialog with Escape may not blur the field first.
+  useEffect(() => save, [save]);
+
   return (
     <div className="flex items-center gap-2">
       <Switch label={label} name={on} />
-      <Input type="time" aria-label={`Time for “${label}”`} value={timeOr(value, time)} onChange={(e) => setValue(e.target.value)} className="w-32 shrink-0" />
+      <Input type="time" aria-label={`Time for “${label}”`} value={typed ?? timeOr(value, time)} onChange={(e) => type(e.target.value)} onBlur={save} className="w-32 shrink-0" />
     </div>
   );
 }
