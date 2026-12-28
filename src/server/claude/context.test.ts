@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createDb } from "@/server/db/client";
 import { addLog } from "@/server/tasks/log";
+import { createNote } from "@/server/day/notes";
 import { createEmailTasks, createTask, setDuration, setTaskStatus } from "@/server/tasks/service";
 import { addStep } from "@/server/tasks/steps";
 import { createGoal, updateGoal } from "@/server/goals/service";
 import { createPlanItem, updatePlanItem } from "@/server/growth/service";
 import { addEntry, createProject, setProjectTags, updateProject } from "@/server/projects/service";
-import { labs, projects } from "@/server/db/schema";
+import { dayLogs, labs, projects } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
 import { buildContext } from "./context";
 import { systemPrompt } from "./prompts";
@@ -59,6 +60,20 @@ describe("buildContext", () => {
     const [email] = createEmailTasks(db, [{ title: "Secret email task", dueDate: null, priority: 1, notes: null }], today);
     setDuration(db, email.id, 5, false, today);
     addStep(db, email.id, "Secret step");
+    expect(buildContext(db, today)).toBe(before);
+  });
+
+  it("gets nothing new from notes, planned and wrapped days, or the personal mark", () => {
+    const { db } = seed();
+    const shown = createProject(db, { name: "Lakehouse", status: "in_progress" });
+    const hidden = createProject(db, { name: "Secret client", status: "in_progress", hiddenFromClaude: true });
+    const before = buildContext(db, today);
+    expect(before).toContain("Lakehouse");
+    for (const projectId of [shown.id, hidden.id, null]) {
+      for (const kind of ["learning", "result"] as const) createNote(db, { day: today, kind, text: "Secret note", url: "https://note.test/", projectId, taskId: null });
+    }
+    db.insert(dayLogs).values([{ day: "2026-12-01", plannedAt: 1, wrappedAt: 2 }, { day: today, plannedAt: 3 }]).run();
+    for (const p of [shown, hidden]) updateProject(db, p.id, { isPersonal: true });
     expect(buildContext(db, today)).toBe(before);
   });
 

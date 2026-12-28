@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { createDb, type Db } from "@/server/db/client";
 import { chatThreads, claudeShares, projects, snippets } from "@/server/db/schema";
 import { createThread, deleteThread } from "@/server/chat/service";
+import { createNote } from "@/server/day/notes";
 import { DRAFT_PROJECT_BULLETS_PROMPT } from "@/lib/prompts";
 import { addEntry, addLink, createProject, linkSnippet, setProjectTags, updateProject } from "./service";
 import { createSnippet } from "./snippets";
@@ -49,6 +50,16 @@ describe("buildShareMessage: refusals", () => {
 const flagOff = (id: string) => db.update(snippets).set({ hiddenFromClaude: false }).where(eq(snippets.id, id)).run();
 
 describe("buildShareMessage: project.ask", () => {
+  it("sends a note saved on a visible project without its link, and never a note without a project", () => {
+    const p = createProject(db, { name: "Lakehouse" });
+    const note = { day: "2026-12-07", kind: "learning", taskId: null } as const;
+    createNote(db, { ...note, text: "Partition by date", url: "https://note.test/a", projectId: p.id });
+    createNote(db, { ...note, text: "Only for the log", url: "https://note.test/b", projectId: null });
+    const { text } = buildShareMessage(db, { kind: "project.ask", id: p.id }, Q)!;
+    expect(text).toContain("Partition by date");
+    for (const s of ["note.test", "Only for the log"]) expect(text).not.toContain(s);
+  });
+
   it("leads with the question and sends visible content only", () => {
     const p = createProject(db, { name: "Lakehouse", summary: "Moved ETL to Delta", context: "Acme", status: "done", startDate: "2023-01-01", endDate: "2024-06-01" });
     setProjectTags(db, p.id, ["Spark"]);

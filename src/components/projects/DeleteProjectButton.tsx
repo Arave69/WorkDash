@@ -32,7 +32,7 @@ export function DeleteProjectButton({ projectId, name }: { projectId: string; na
             onClick={() =>
               start(async () => {
                 try {
-                  await deleteProjectAction(projectId);
+                  await deleteProjectAction(projectId, false);
                   router.push("/projects");
                 } catch {
                   setError("Could not delete the project. Try again.");

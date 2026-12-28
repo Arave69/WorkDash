@@ -21,6 +21,7 @@ export const projectInput = z.object({
   targetDate: dateInput.optional(),
   goalId: idInput.nullable().optional(),
   hiddenFromClaude: z.boolean().optional(),
+  isPersonal: z.boolean().optional(),
 });
 
 export const projectPatchInput = projectInput.partial();

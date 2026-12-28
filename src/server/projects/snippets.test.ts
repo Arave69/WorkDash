@@ -53,7 +53,7 @@ describe("snippets service", () => {
   it("deleting a project keeps its snippets", () => {
     const p = createProject(db, { name: "p" });
     const s = make({}, p.id);
-    deleteProject(db, p.id);
+    deleteProject(db, p.id, false);
     const d = getSnippet(db, s.id)!;
     expect(d.snippet.id).toBe(s.id);
     expect(d.projects).toEqual([]);

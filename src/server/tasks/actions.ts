@@ -18,6 +18,8 @@ function refresh() {
   revalidatePath("/tasks");
   revalidatePath("/goals");
   revalidatePath("/projects/[id]", "page");
+  revalidatePath("/log");
+  revalidatePath("/log/[day]", "page");
 }
 
 /** Returns an error message, or null on success. */
