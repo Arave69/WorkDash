@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { fmtMin } from "@/lib/format";
 import { addStepAction, setStepDoneAction } from "@/server/tasks/actions";
 import type { TaskView } from "@/server/tasks/view";
-import { openTaskDialog } from "./taskDialog";
+import { keepFocus, openTaskDialog } from "./taskDialog";
 import { stepError } from "./stepError";
 
 /** `logged` is null when the timer was already stopped, for example in another tab. */
@@ -73,7 +73,9 @@ export function OrphanAfterStops({ visibleIds }: { visibleIds: string[] }) {
               stop={s}
               onClose={() => {
                 // There is no row to go back to, so the field for the next task takes focus.
-                box.current?.parentElement?.querySelector("input")?.focus();
+                const field = box.current?.parentElement?.querySelector("input");
+                if (field) field.focus();
+                else keepFocus("");
                 clearAfterStop(s.task.id);
               }}
             />

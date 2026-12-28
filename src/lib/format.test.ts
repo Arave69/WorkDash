@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtClock, parseMinutes, timeAgo } from "./format";
+import { fmtClock, longDay, loggedSummary, parseMinutes, timeAgo } from "./format";
 
 const MIN = 60_000;
 
@@ -42,5 +42,25 @@ describe("parseMinutes", () => {
     expect(parseMinutes("0m")).toBeNull();
     expect(parseMinutes("")).toBeNull();
     expect(parseMinutes("45")).toBeNull();
+  });
+});
+
+describe("longDay", () => {
+  it("says a day in words", () => {
+    expect(longDay("2026-12-28")).toBe("Monday, 28 December 2026");
+  });
+});
+
+describe("loggedSummary", () => {
+  it("lists what a day holds", () => {
+    expect(loggedSummary(3, 2, 250)).toBe("3 tasks finished, 2 steps done, 4h10m logged.");
+    expect(loggedSummary(1, 1, 45)).toBe("1 task finished, 1 step done, 45m logged.");
+  });
+  it("leaves out parts that are zero", () => {
+    expect(loggedSummary(0, 2, 0)).toBe("2 steps done.");
+    expect(loggedSummary(1, 0, 60)).toBe("1 task finished, 1h logged.");
+  });
+  it("says so when there is nothing", () => {
+    expect(loggedSummary(0, 0, 0)).toBe("Nothing was logged this day.");
   });
 });

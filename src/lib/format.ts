@@ -28,3 +28,20 @@ export function parseMinutes(text: string): number | null {
   const minutes = m ? Math.round(Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) : 0;
   return minutes >= 1 ? minutes : null;
 }
+
+const inWords = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+/** "2026-12-28" → "Monday, 28 December 2026". */
+export function longDay(day: string): string {
+  return inWords.format(new Date(`${day}T12:00:00Z`));
+}
+
+/** What a day holds, in one line. Parts that are zero are left out. */
+export function loggedSummary(finished: number, steps: number, minutes: number): string {
+  const parts = [
+    finished && `${finished} ${finished === 1 ? "task" : "tasks"} finished`,
+    steps && `${steps} ${steps === 1 ? "step" : "steps"} done`,
+    minutes && `${fmtMin(minutes)} logged`,
+  ].filter(Boolean);
+  return parts.length ? `${parts.join(", ")}.` : "Nothing was logged this day.";
+}

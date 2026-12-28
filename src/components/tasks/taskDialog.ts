@@ -4,7 +4,7 @@ import type { Option } from "./TaskEditDialog";
 // Which task dialog is open. Outside the rows: a save can move a row to another list, which would close a dialog inside it.
 type Request = { task: TaskView; opener: HTMLElement | null } & (
   | { kind: "edit"; goals: Option[]; planItems: Option[]; projects: Option[] }
-  | { kind: "time"; onSaved?: () => void }
+  | { kind: "time"; day?: string; onSaved?: () => void }
   | { kind: "duration" }
   | { kind: "day" }
   | { kind: "note"; day: string; projects: Option[] }

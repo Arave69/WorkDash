@@ -1,4 +1,5 @@
-import { ChartLineIcon, ListChecksIcon } from "lucide-react";
+import Link from "next/link";
+import { ChartLineIcon, ListChecksIcon, BookCheckIcon } from "lucide-react";
 import { getDb } from "@/server/db/client";
 import { getMarks } from "@/server/day/marks";
 import { dayHistory, dayStats, todayLists } from "@/server/tasks/day";
@@ -12,6 +13,7 @@ import { listPlanItems } from "@/server/growth/service";
 import { countBullets } from "@/server/resume/service";
 import { growthCounts, labCounts } from "@/server/today/stats";
 import { todayKL } from "@/lib/dates";
+import { Button } from "@/components/ui/button";
 import { HudPanel } from "@/components/ui/hud-panel";
 import { NoteButton } from "@/components/day/NoteDialog";
 import { PlanPanel } from "@/components/day/PlanPanel";
@@ -32,7 +34,9 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const today = todayKL(now);
   const { goals, planItems, projects } = linkOptions(db);
   const stats = dayStats(db, today, now.getTime());
-  const planning = getMarks(db, today).plannedAt === null || (await searchParams).plan === "1";
+  const { plannedAt, wrappedAt } = getMarks(db, today);
+  // A day wrapped without a plan is over, so the plan is not asked for any more.
+  const planning = (plannedAt === null && wrappedAt === null) || (await searchParams).plan === "1";
   const { shown, earlier, dueSoon } = todayLists(db, today);
   const history = dayHistory(db, today, 30);
   const earlierOpen = earlier.length <= 5;
@@ -54,6 +58,14 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
       <div className="flex gap-2">
         <DayStrip total={stats.total} completionPct={stats.completionPct} />
         <ReminderSettings />
+        <div className="hud-strip touch-targets flex shrink-0 items-center px-2">
+          <Button asChild size="sm" variant="ghost" className="pointer-coarse:min-w-11">
+            <Link href={`/log/${today}`}>
+              <BookCheckIcon aria-hidden="true" />
+              <span className="max-sm:sr-only">Wrap up</span>
+            </Link>
+          </Button>
+        </div>
         <NoteButton day={today} projects={projects} />
       </div>
       {planning && (

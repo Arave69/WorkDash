@@ -29,7 +29,7 @@ export function TaskDialogs() {
   };
   // Keyed, so that each opening starts fresh.
   if (d.kind === "edit") return <TaskEditDialog key={d.seq} {...props} goals={d.goals} planItems={d.planItems} projects={d.projects} />;
-  if (d.kind === "time") return <TimeLogDialog key={d.seq} {...props} onSaved={d.onSaved} />;
+  if (d.kind === "time") return <TimeLogDialog key={d.seq} {...props} day={d.day} onSaved={d.onSaved} />;
   if (d.kind === "duration") return <DurationDialog key={d.seq} {...props} />;
   if (d.kind === "note") return <NoteDialog key={d.seq} {...props} day={d.day} projects={d.projects} />;
   return <PickDayDialog key={d.seq} {...props} />;
