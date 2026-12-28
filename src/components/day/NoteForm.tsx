@@ -49,7 +49,7 @@ export function NoteForm({ day, kind, projects, projectId, taskId = null, note, 
     e.preventDefault();
     const form = e.currentTarget;
     const data = new FormData(form);
-    const values = { text: String(data.get("text")), url: String(data.get("url")).trim() || null, projectId: project || null };
+    const values = { text: String(data.get("text")), url: String(data.get("url")).trim() || null, projectId: chosen?.id ?? null };
     setAdded(false);
     start(async () => {
       // An unchanged project must not be sent: it would undo a move made elsewhere.
@@ -94,7 +94,7 @@ export function NoteForm({ day, kind, projects, projectId, taskId = null, note, 
       </Label>
       <Label className={fieldCls}>
         Project
-        <select value={project} onChange={(e) => setProject(e.target.value)} className={selectCls}>
+        <select value={chosen?.id ?? ""} onChange={(e) => setProject(e.target.value)} className={selectCls}>
           <option value="">None</option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
@@ -114,7 +114,7 @@ export function NoteForm({ day, kind, projects, projectId, taskId = null, note, 
           {added ? "Added." : ""}
         </p>
         {before && (
-          <Button type="button" variant="ghost" onClick={onDone}>
+          <Button type="button" variant="ghost" disabled={pending} onClick={onDone}>
             Cancel
           </Button>
         )}

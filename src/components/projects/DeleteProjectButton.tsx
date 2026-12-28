@@ -41,7 +41,7 @@ export function DeleteProjectButton({ projectId, name, hidden }: { projectId: st
           <Checkbox checked={keep} onCheckedChange={(v) => setChoice(v === true)} />
           Keep its learnings and results in the Log
         </Label>
-        <p className="text-xs text-text-muted">Problems, links, tags and screenshots are removed either way.</p>
+        <p className="text-xs text-text-muted">Without it, logged hours also lose the project&rsquo;s name. Problems, links, tags and screenshots are removed either way.</p>
         <DialogFooter>
           <Button
             variant="destructive"

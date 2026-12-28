@@ -56,7 +56,7 @@ export function NoteButton({ day, projects }: { day: string; projects: Option[] 
         open={open}
         onOpenChange={setOpen}
         trigger={
-          <Button size="sm" variant="ghost">
+          <Button size="sm" variant="ghost" className="pointer-coarse:min-w-11">
             <NotebookPenIcon aria-hidden="true" />
             <span className="max-sm:sr-only">Add a learning or result</span>
           </Button>
