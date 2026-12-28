@@ -12,6 +12,7 @@ import { HudPanel } from "@/components/ui/hud-panel";
 import { adviceFor } from "@/lib/advice";
 import { addDays, todayKL } from "@/lib/dates";
 import { fmtMin, loggedSummary, longDay } from "@/lib/format";
+import { textLinkCls as linkCls } from "@/lib/navTab";
 import { adviceFacts } from "@/server/day/advice";
 import { dayDone } from "@/server/day/log";
 import { getMarks } from "@/server/day/marks";
@@ -27,8 +28,6 @@ const NOTE_SECTIONS = [
   { kind: "learning", title: "Learned or researched", icon: BookOpenIcon },
   { kind: "result", title: "Results worth keeping", icon: TrophyIcon },
 ] as const;
-
-const linkCls = "inline-flex items-center justify-center text-xs text-text-muted underline-offset-2 hover:text-brand hover:underline pointer-coarse:min-w-11";
 
 export default async function DayPage({ params }: PageProps<"/log/[day]">) {
   const { day } = await params;

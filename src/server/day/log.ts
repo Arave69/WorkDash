@@ -103,6 +103,8 @@ export function rangeLog(db: Db, from: string, to: string): RangeLog {
   };
 }
 
+export const SEARCH_LIMIT = 100;
+
 /** Task titles, and the text and link of notes, over all time. Newest first, tasks without a day last. */
 export function searchLog(db: Db, q: string): Hit[] {
   const find = q.trim().toLowerCase();
@@ -128,5 +130,5 @@ export function searchLog(db: Db, q: string): Hit[] {
       .filter((n) => has(n.text) || has(n.url))
       .map((n): Hit => ({ kind: n.kind, text: n.text, url: n.url, day: n.day })),
   ];
-  return hits.sort((a, b) => (b.day ?? "").localeCompare(a.day ?? "")).slice(0, 100);
+  return hits.sort((a, b) => (b.day ?? "").localeCompare(a.day ?? "")).slice(0, SEARCH_LIMIT);
 }
