@@ -50,6 +50,14 @@ export function listDueSoon(db: Db, today: string): Task[] {
     .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
 }
 
+/** The lists Today shows, with no task in two of them. */
+export function todayLists(db: Db, today: string): { shown: Task[]; earlier: Task[]; dueSoon: Task[] } {
+  const shown = shownToday(db, today);
+  const ids = new Set(shown.map((t) => t.id));
+  const rest = (list: Task[]) => list.filter((t) => !ids.has(t.id));
+  return { shown, earlier: rest(listUnfinishedBefore(db, today)), dueSoon: rest(listDueSoon(db, today)) };
+}
+
 /** What the wrap-up asks about. A multi-day task needs no decision before its last day. */
 export function openForWrap(db: Db, today: string): Task[] {
   return [...listUnfinishedBefore(db, today), ...dayPlan(db, today).filter((t) => t.status !== "done" && daysLeft(t, today) === 1)];

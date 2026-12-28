@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/server/db/client";
 import type { Task } from "@/server/db/schema";
-import { dayHistory, dayPlan, dayStats, listDueSoon, openForWrap, shownToday } from "./day";
+import { dayHistory, dayPlan, dayStats, listDueSoon, openForWrap, shownToday, todayLists } from "./day";
 import { addLog } from "./log";
 import { createTask, deleteTask, setDuration, setTaskStatus, startTimer, updateTask } from "./service";
 import { addStep } from "./steps";
@@ -157,4 +157,18 @@ it("asks at wrap-up about one-day tasks, and multi-day tasks on their last day o
   expect(titles("2026-12-10")).not.toContain("week");
   expect(titles("2026-12-11")).toContain("week"); // last day
   expect(titles("2026-12-14")).toContain("week"); // over
+});
+
+it("puts a task in one of Today's lists only", () => {
+  const timed = createTask(db, { title: "old, running", scheduledFor: D });
+  startTimer(db, timed.id, at(WED, "09:00"));
+  const logged = createTask(db, { title: "due, logged today", dueDate: WED });
+  addLog(db, logged.id, { day: WED, minutes: 10 });
+  createTask(db, { title: "old", scheduledFor: D });
+  createTask(db, { title: "due", dueDate: WED });
+
+  const { shown, earlier, dueSoon } = todayLists(db, WED);
+  expect(shown.map((t) => t.title).sort()).toEqual(["due, logged today", "old, running"]);
+  expect(earlier.map((t) => t.title)).toEqual(["old"]);
+  expect(dueSoon.map((t) => t.title)).toEqual(["due"]);
 });
